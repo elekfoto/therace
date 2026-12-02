@@ -1,0 +1,2586 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Race – Versenybírói Pult (Tanár v3)</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-light: #334155;
+    --accent: #38bdf8;
+    --accent2: #f59e0b;
+    --green: #22c55e;
+    --red: #ef4444;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  html, body {
+    height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    height: 44px;
+    min-height: 44px;
+    background: #0b1120;
+    border-bottom: 1px solid #334155;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    font-size: 0.82rem;
+    gap: 6px;
+  }
+  .brand { font-weight: 800; color: var(--accent2); white-space: nowrap; }
+  .nav-pills { display: flex; gap: 4px; overflow-x: auto; }
+  .nav-pill {
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid #334155;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .nav-pill.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 8px;
+    gap: 8px;
+    max-width: 1260px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .view { display: none; flex: 1; overflow: hidden; gap: 8px; flex-direction: column; }
+  .view.active { display: flex; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 9px;
+  }
+  input, select, textarea {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 0.82rem;
+    outline: none;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  .btn {
+    background: var(--accent);
+    color: #0f172a;
+    font-weight: 700;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .btn-green { background: var(--green); color: #052e16; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-gold { background: var(--accent2); color: #0f172a; }
+  .btn-sm { padding: 3px 7px; font-size: 0.72rem; }
+
+  .lock-box {
+    margin: auto;
+    max-width: 320px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 8px;
+    flex: 1;
+    overflow: hidden;
+  }
+  @media (max-width: 760px) {
+    .grid-2 { grid-template-columns: 1fr; overflow-y: auto; }
+  }
+  .col-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .scroll-y {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 2px;
+  }
+  .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .form-3col { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 5px; }
+  .step-box {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 7px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .step-lbl { font-size: 0.72rem; font-weight: 700; color: var(--accent); }
+
+  .roster-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-height: 82px;
+    overflow-y: auto;
+    padding: 4px;
+    background: #0f172a;
+    border-radius: 6px;
+  }
+  .player-chip {
+    background: var(--panel-light);
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .kick-x { color: var(--red); font-weight: 900; cursor: pointer; }
+  .live-feed {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: #0f172a;
+    border-radius: 6px;
+    padding: 6px;
+  }
+  .feed-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    padding: 4px 8px;
+    background: var(--panel);
+    border-radius: 5px;
+    gap: 6px;
+  }
+  .q-item-row {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 0.76rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge-easy { color: var(--green); font-weight: 700; }
+  .badge-hard { color: var(--red); font-weight: 700; }
+  .tag-pill {
+    background: #1e293b;
+    color: var(--accent2);
+    border: 1px solid #475569;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    display: inline-block;
+    margin-right: 3px;
+  }
+  .wiki-results {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    max-height: 95px;
+    overflow-y: auto;
+  }
+  .wiki-thumb {
+    width: 100%;
+    height: 46px;
+    object-fit: cover;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .dup-warn {
+    background: #78350f;
+    border: 1px solid var(--accent2);
+    color: #fef3c7;
+    font-size: 0.74rem;
+    padding: 4px 8px;
+    border-radius: 6px;
+    display: none;
+  }
+  .chk-row { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; }
+  .chk-row label { display: flex; align-items: center; gap: 3px; cursor: pointer; }
+  .chk-row input { width: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">🏁 THE RACE <span id="teacherHeaderBadge" style="font-size:0.72rem;color:var(--accent);font-weight:700;"></span></div>
+  <div class="nav-pills" id="adminNav" style="display:none;">
+    <button class="nav-pill active" id="navRaceBtn" onclick="switchAdminView('race')">🏆 1. Verseny</button>
+    <button class="nav-pill" id="navBankBtn" onclick="switchAdminView('bank')">📚 2. Bank (<span id="bankCountBadge">0</span>)</button>
+    <button class="nav-pill" id="navTaxBtn" onclick="switchAdminView('tax')">🗂️ 3. Kategóriák</button>
+    <button class="nav-pill" id="navTransBtn" onclick="switchAdminView('trans')">🌐 4. Fordító</button>
+    <button class="nav-pill" id="navInboxBtn" onclick="switchAdminView('inbox')">🚩 5. Jelentések (<span id="repCountBadge">0</span>)</button>
+    <button class="nav-pill" id="navAccountBtn" onclick="switchAdminView('account')">💳 6. Fiók & Kollégák</button>
+    <button class="nav-pill" style="border-color:var(--red);color:#fca5a5;" onclick="logoutTeacher()">Kilépés</button>
+  </div>
+</header>
+
+<main>
+  <!-- MULTI-TEACHER LOGIN & REGISTRATION SCREEN -->
+  <section id="viewLock" class="view active">
+    <div class="card lock-box" style="max-width:410px;text-align:left;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:4px;">
+        <button class="btn" id="tabLoginTeacherBtn" onclick="switchAuthTab('login')">🔑 Tanári Belépés</button>
+        <button class="btn" id="tabRegTeacherBtn" style="background:var(--panel-light);color:var(--text);" onclick="switchAuthTab('register')">📝 Új Tanár Regisztráció</button>
+      </div>
+
+      <!-- LOGIN PANE -->
+      <div id="authLoginPane" style="display:flex;flex-direction:column;gap:7px;">
+        <h3 style="color:var(--accent2);text-align:center;">Tanári Bejelentkezés</h3>
+        <input type="text" id="loginUserInp" placeholder="Felhasználónév (vagy 'admin')" onkeydown="if(event.key==='Enter') loginTeacher()">
+        <input type="password" id="loginPassInp" placeholder="Jelszó..." onkeydown="if(event.key==='Enter') loginTeacher()">
+        <div id="lockErr" style="color:var(--red);font-size:0.78rem;min-height:16px;"></div>
+        <button class="btn btn-gold" onclick="loginTeacher()">Belépés a Versenybírói Pultba 🚀</button>
+        <div style="font-size:0.72rem;color:var(--muted);text-align:center;">Nincs még fiókod? Kattints fenn az <strong>Új Tanár Regisztráció</strong> gombra!</div>
+      </div>
+
+      <!-- REGISTER PANE -->
+      <div id="authRegPane" style="display:none;flex-direction:column;gap:6px;">
+        <h3 style="color:var(--green);text-align:center;">Tanári Fiók Létrehozása</h3>
+        <input type="text" id="regFullName" placeholder="Teljes név (pl. Kovács Anna)">
+        <input type="text" id="regSchool" placeholder="Iskola neve (pl. Dr. Mester György Ált. Isk.)">
+        <input type="email" id="regEmail" placeholder="E-mail cím (pl. kovacs.anna@iskola.hu)">
+        <div class="form-2col">
+          <input type="text" id="regUsername" placeholder="Felhasználónév (pl. anna_tanar)">
+          <input type="password" id="regPass" placeholder="Jelszó (min. 4 karakter)">
+        </div>
+        <input type="text" id="regLicenseCode" placeholder="Licenckód (opcionális – ha már kiváltottad)">
+        <div id="regErr" style="color:var(--red);font-size:0.76rem;min-height:16px;"></div>
+        <button class="btn btn-green" onclick="registerTeacher()">✅ Regisztráció & Belépés</button>
+        <div style="font-size:0.71rem;color:var(--muted);">A fiók azonnal használható próba/alap módban, vagy licenckóddal teljes jogosultsággal aktiválható.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 1: 5-STEP RACE WIZARD & LIVE MONITOR -->
+  <section id="viewRace" class="view">
+    <div class="grid-2">
+      <!-- LEFT: 5-Step Wizard -->
+      <div class="card scroll-y">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.85rem;color:var(--accent2);">Versenylétrehozó Szűkítő Varázsló</strong>
+          <span style="font-size:0.74rem;color:var(--accent);" id="olyRoundTag">Forduló: #1</span>
+        </div>
+
+        <!-- Step 1: Competition Language & A/B Mode -->
+        <div class="step-box" style="border-color:var(--accent2);">
+          <div class="step-lbl" style="color:var(--accent2);">1. Lépés: A verseny nyelve & Üzemmód (A/B)</div>
+          <div class="form-2col">
+            <select id="wizCompLangSel" onchange="onWizardCompLangChange()">
+              <option value="HU">🇭🇺 Magyar nyelvű verseny</option>
+              <option value="RO">🇷🇴 Román nyelvű verseny (Limba română)</option>
+              <option value="DE">🇩🇪 Német nyelvű verseny (Deutsch)</option>
+              <option value="EN">🇬🇧 Angol nyelvű verseny (English)</option>
+              <option value="ALL">🌐 Vegyes (minden nyelv együtt)</option>
+            </select>
+            <select id="wizModeSel" onchange="saveGlobalSettings()">
+              <option value="robot" selected>🤖 B: Robot-játékvezető</option>
+              <option value="teacher">👨‍🏫 A: Tanári élő versenybíró</option>
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;gap:5px;font-size:0.73rem;color:var(--text);cursor:pointer;">
+            <input type="checkbox" id="wizStrictCompLang" checked onchange="onWizardCompLangChange()" style="width:auto;">
+            <span>Kapcsoló: Csak a választott versenynyelv feladatai látsszanak (pl. románul a románoknak szánt német feladatok)</span>
+          </label>
+        </div>
+
+        <!-- Step 2: Subject -> MainCat -> SubTopic (with inline creation) -->
+        <div class="step-box">
+          <div class="step-lbl">2. Lépés: Tantárgy → Főkategória → Altéma (új is alkotható)</div>
+          <div class="form-2col">
+            <select id="raceSubjectSel" onchange="onWizardSubjectChange()">
+              <option value="Szorzótábla">✖️ Szorzótábla</option>
+            </select>
+            <select id="raceMainCatSel" onchange="onWizardMainCatChange()">
+              <option value="ALL">Minden főkategória</option>
+            </select>
+          </div>
+          <div id="wizTopicRow" class="form-2col" style="display:none;">
+            <select id="raceTopicSel" onchange="updateWizardPreviewCount()"><option value="ALL">Minden altéma</option></select>
+            <div style="display:flex;gap:3px;">
+              <input type="text" id="wizNewTopicInput" placeholder="+ Új téma létrehozása...">
+              <button type="button" class="btn btn-sm btn-gold" onclick="quickCreateWizardTopic()">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Grade & Difficulty -->
+        <div class="step-box" id="wizStep3">
+          <div class="step-lbl">3. Lépés: Osztály kategória & Nehézségi szint</div>
+          <div class="form-2col">
+            <select id="raceGradeSel" onchange="updateWizardPreviewCount()">
+              <option value="ALL">Minden osztály</option>
+              <option value="1–4. osztály">1–4. osztály</option>
+              <option value="5. osztály">5. osztály</option>
+              <option value="6. osztály">6. osztály</option>
+              <option value="7. osztály">7. osztály</option>
+              <option value="8. osztály">8. osztály</option>
+              <option value="Középiskola / Vegyes">Középiskola / Vegyes</option>
+            </select>
+            <select id="raceDiffSel">
+              <option value="mixed">Vegyes (Alap + Haladó)</option>
+              <option value="easy">Alap szint (max 10% haladó)</option>
+              <option value="hard">Haladó szint (max 20% alap)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Step 4: Task Types & Count -->
+        <div class="step-box">
+          <div class="step-lbl">4. Lépés: Feladattípusok & Kérdésszám</div>
+          <div id="raceMultBox" class="form-2col">
+            <select id="raceMultMode">
+              <option value="hybrid">Vegyes (gomb + kézi beírás)</option>
+              <option value="manual">Csak kézi beírás</option>
+              <option value="buttons">Csak 4 válaszos gomb</option>
+            </select>
+            <select id="raceMultMax">
+              <option value="10">1–10-ig</option>
+              <option value="12">1–12-ig</option>
+            </select>
+          </div>
+          <div id="wizTypesCheckboxes" class="chk-row" onchange="updateWizardPreviewCount()" style="display:none;">
+            <label><input type="checkbox" value="choice" checked> Feleletválasztós</label>
+            <label><input type="checkbox" value="image" checked> Képes feladat</label>
+            <label><input type="checkbox" value="text" checked> Szabadszavas</label>
+            <label><input type="checkbox" value="media" checked> Hang / Videó</label>
+          </div>
+          <div class="form-2col">
+            <select id="raceCountSel">
+              <option value="6">6 kérdéses sprint</option>
+              <option value="10" selected>10 kérdéses futam</option>
+              <option value="15">15 kérdéses nagyfutam</option>
+            </select>
+            <span style="font-size:0.74rem;color:var(--green);align-self:center;" id="wizMatchCountLbl">Találat: – kérdés</span>
+          </div>
+        </div>
+
+        <!-- Step 5: Tags & Famous People / Profession -->
+        <div class="step-box" id="wizStep5" style="display:none;">
+          <div class="step-lbl">5. Lépés: Címkék (#tagek) & Híres emberek szakma szűrő</div>
+          <div class="form-2col">
+            <select id="raceProfSel" onchange="updateWizardPreviewCount()">
+              <option value="ALL">Minden szakma / terület</option>
+            </select>
+            <input type="text" id="raceTagFilter" placeholder="Tag / név (pl. Eiffel, Petőfi)..." oninput="updateWizardPreviewCount()">
+          </div>
+        </div>
+
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-green" style="flex:1;" onclick="startLiveRace()">▶ Verseny Indítása</button>
+          <button class="btn btn-red" onclick="stopLiveRace()">⏹ Leállítás</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-gold btn-sm" style="flex:1;" onclick="awardOlympiadPoints()">🏅 Olimpiai pontok kiosztása</button>
+          <button class="btn btn-sm" style="background:#334155;color:#fff;" onclick="resetOlympiad()">Új Olimpia (0 pt)</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: Roster, Chat Toggle, Live Standings -->
+      <div class="col-box card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="font-size:0.8rem;color:var(--accent);">Előcsarnok (<span id="adminPoolCount">0</span> fő)</strong>
+          <select id="chatPolicySel" style="width:auto;font-size:0.72rem;padding:2px 6px;" onchange="saveGlobalSettings()">
+            <option value="reactions">💬 Diák chat: Gyorsreakciók</option>
+            <option value="friends">💬 Diák chat: Barátok közt szabad</option>
+            <option value="off">🔒 Diák chat: Kikapcsolva</option>
+          </select>
+        </div>
+        <div class="roster-wrap" id="adminRoster"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.82rem;color:var(--accent2);">Élő Futam Állása</strong>
+          <span style="font-size:0.72rem;color:var(--muted);" id="liveStatusBadge">Várakozik</span>
+        </div>
+        <div class="live-feed" id="adminLiveFeed"></div>
+
+        <strong style="font-size:0.8rem;color:var(--green);">🏆 Olimpiai Összetett Állás</strong>
+        <div class="live-feed" id="adminOlyFeed" style="max-height:110px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: QUESTION BANK EDITOR -->
+  <section id="viewBank" class="view">
+    <div class="grid-2">
+      <div class="card scroll-y">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.84rem;color:var(--accent);">Új kérdés / szócikk rögzítése</strong>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-sm" style="background:#334155;color:#fff;" onclick="exportBankJSON()">⬇ JSON</button>
+            <button class="btn btn-sm btn-gold" onclick="seedDefaultData()">Alapbank + Kategóriák feltöltése</button>
+          </div>
+        </div>
+
+        <div class="form-2col">
+          <div>
+            <label style="font-size:0.68rem;color:var(--accent2);font-weight:700;">0. Verseny nyelve (kinek szól a feladat?)</label>
+            <select id="edCompLang" onchange="onEditorCompLangChange()">
+              <option value="HU">🇭🇺 Magyar (HU)</option>
+              <option value="RO">🇷🇴 Román (RO)</option>
+              <option value="DE">🇩🇪 Német (DE)</option>
+              <option value="EN">🇬🇧 Angol (EN)</option>
+              <option value="ALL">🌐 Univerzális (Minden nyelven jelenik meg – pl. Zene/Kép)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.68rem;color:var(--muted);">1. Tantárgy</label>
+            <select id="edSubject" onchange="onEditorSubjectChange()"></select>
+          </div>
+          <div>
+            <label style="font-size:0.68rem;color:var(--muted);">2. Főkategória (pl. Magyar földrajz / Francia)</label>
+            <input type="text" id="edMainCat" list="mainCatSuggestions" placeholder="Főkategória..." oninput="updateEditorDatalists()">
+            <datalist id="mainCatSuggestions"></datalist>
+          </div>
+          <div>
+            <label style="font-size:0.68rem;color:var(--muted);">3. Altéma (pl. Magyar tájak)</label>
+            <input type="text" id="edTopic" list="topicSuggestions" placeholder="Altéma...">
+            <datalist id="topicSuggestions"></datalist>
+          </div>
+          <div class="form-2col">
+            <div>
+              <label style="font-size:0.68rem;color:var(--muted);">Osztály</label>
+              <select id="edGrade">
+                <option value="1–4. osztály">1–4. o.</option>
+                <option value="5. osztály" selected>5. o.</option>
+                <option value="6. osztály">6. o.</option>
+                <option value="7. osztály">7. o.</option>
+                <option value="8. osztály">8. o.</option>
+                <option value="Középiskola / Vegyes">Középisk.</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:0.68rem;color:var(--muted);">Szint</label>
+              <select id="edDifficulty">
+                <option value="easy">Alap</option>
+                <option value="hard">Haladó</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tags & Famous Person / Profession -->
+        <div class="step-box">
+          <div class="form-3col">
+            <input type="text" id="edTags" placeholder="Címkék vesszővel (pl. híres emberek, Eiffel, 1848)">
+            <input type="text" id="edPerson" list="famousPeopleList" placeholder="Híres személy (opcionális)">
+            <select id="edProfession">
+              <option value="">Szakma / terület...</option>
+            </select>
+          </div>
+          <datalist id="famousPeopleList"></datalist>
+        </div>
+
+        <!-- Dynamic Language Dictionary & Grammar Helper -->
+        <div id="blockLanguage" class="step-box" style="display:none;">
+          <div style="font-size:0.74rem;font-weight:700;color:var(--accent2);">🗣️ Nyelvi szótár & nyelvtan segéd (bármely nyelvre)</div>
+          <div class="form-2col">
+            <select id="langCode"></select>
+            <select id="langPos" onchange="onLangPosChange()">
+              <option value="főnév">Főnév</option>
+              <option value="ige">Ige</option>
+              <option value="melléknév">Melléknév</option>
+              <option value="határozószó">Határozószó</option>
+              <option value="kifejezés">Kifejezés</option>
+            </select>
+            <input type="text" id="langWord" placeholder="Idegen nyelvű szó (pl. Tisch / pomme)">
+            <input type="text" id="langMeaning" placeholder="Magyar jelentés (pl. asztal / alma)">
+          </div>
+          <div id="langNounRow" class="form-2col">
+            <input type="text" id="langGender" placeholder="Névelő / nem (pl. der / la)">
+            <input type="text" id="langPlural" placeholder="Többes szám / esetek">
+          </div>
+          <div id="langVerbRow" style="display:none;flex-direction:column;gap:4px;">
+            <div class="form-2col">
+              <input type="text" id="langPast1" placeholder="Elbeszélő múlt">
+              <input type="text" id="langPast2" placeholder="Befejezett múlt (Perfekt/V3)">
+            </div>
+            <input type="text" id="langConj" placeholder="Személyragozás">
+          </div>
+          <div id="langAdjRow" style="display:none;">
+            <input type="text" id="langComp" placeholder="Fokozás / ragozás">
+          </div>
+          <input type="text" id="langExample" placeholder="Példamondat (opcionális)">
+          <button type="button" class="btn btn-sm btn-gold" onclick="buildQuestionFromLang()">⚡ Kérdés + kiejtés generálása</button>
+        </div>
+
+        <!-- Zero-Storage Media Module -->
+        <div class="step-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:0.73rem;font-weight:700;color:var(--accent);">🎬 Hang / Videó csatolása (0 MB tárhely)</span>
+            <select id="mediaKind" style="width:auto;font-size:0.73rem;padding:2px 6px;" onchange="onMediaKindChange()">
+              <option value="none">Nincs hang/videó</option>
+              <option value="tts">🔊 Beépített kiejtés (TTS)</option>
+              <option value="youtube">▶️ YouTube részlet (időbélyeg)</option>
+              <option value="audio">🎵 Külső hangfájl URL (.mp3/.ogg)</option>
+            </select>
+          </div>
+          <div id="mediaTtsRow" class="form-2col" style="display:none;">
+            <select id="ttsLang">
+              <option value="de-DE">Német (de-DE)</option>
+              <option value="fr-FR">Francia (fr-FR)</option>
+              <option value="en-GB">Angol (en-GB)</option>
+              <option value="ro-RO">Román (ro-RO)</option>
+              <option value="es-ES">Spanyol (es-ES)</option>
+              <option value="hu-HU">Magyar (hu-HU)</option>
+            </select>
+            <div style="display:flex;gap:4px;">
+              <input type="text" id="ttsText" placeholder="Felolvasandó szöveg...">
+              <button type="button" class="btn btn-sm btn-gold" onclick="previewTTS()">▶</button>
+            </div>
+          </div>
+          <div id="mediaYtRow" class="form-3col" style="display:none;">
+            <input type="text" id="ytUrl" placeholder="YouTube link">
+            <input type="number" id="ytStart" min="0" placeholder="Kezdet (mp)">
+            <input type="number" id="ytEnd" min="0" placeholder="Vége (mp)">
+          </div>
+          <div id="mediaAudioRow" style="display:none;">
+            <input type="text" id="audioUrl" placeholder="Hangfájl link (.ogg / .mp3)">
+          </div>
+        </div>
+
+        <div class="form-2col">
+          <select id="edType" onchange="onEditorTypeChange()">
+            <option value="text_choice">Szöveges kérdés + 4 gomb</option>
+            <option value="img_q_choice">Képes kérdés + 4 szöveges gomb</option>
+            <option value="img_q_text">Képes kérdés + szabadszavas beírás</option>
+            <option value="text_input">Szöveges kérdés + szabadszavas beírás</option>
+            <option value="estimate">Közelítő szám-becslés</option>
+            <option value="img_options">4 KÉPES válaszlehetőség</option>
+          </select>
+          <input type="text" id="edImage" placeholder="Kép URL (kérdéshez)" oninput="checkDuplicates()">
+        </div>
+
+        <div class="step-box">
+          <div style="display:flex;gap:4px;">
+            <input type="text" id="wikiQuery" placeholder="Wikimedia ingyenes képtár kereső..." onkeydown="if(event.key==='Enter') searchWikimedia()">
+            <button type="button" class="btn btn-sm" onclick="searchWikimedia()">🔍 Kép</button>
+          </div>
+          <div class="wiki-results" id="wikiResults"></div>
+        </div>
+
+        <input type="text" id="edText" placeholder="Kérdés szövege..." oninput="checkDuplicates()">
+        <div class="dup-warn" id="dupWarn">⚠️ Hasonló kérdés vagy kép már létezik a bankban!</div>
+
+        <div id="edChoiceInputs" style="display:flex;flex-direction:column;gap:4px;">
+          <div class="form-2col">
+            <input type="text" id="opt0" placeholder="1. válasz (HELYES)">
+            <input type="text" id="opt0Img" placeholder="1. kép URL" style="display:none;">
+            <input type="text" id="opt1" placeholder="2. válasz (hibás)">
+            <input type="text" id="opt1Img" placeholder="2. kép URL" style="display:none;">
+            <input type="text" id="opt2" placeholder="3. válasz (hibás)">
+            <input type="text" id="opt2Img" placeholder="3. kép URL" style="display:none;">
+            <input type="text" id="opt3" placeholder="4. válasz (hibás)">
+            <input type="text" id="opt3Img" placeholder="4. kép URL" style="display:none;">
+          </div>
+        </div>
+
+        <div id="edTextAnsInputs" style="display:none;flex-direction:column;gap:4px;">
+          <input type="text" id="edAccepted" placeholder="Elfogadott válaszok vesszővel">
+          <input type="number" step="any" id="edTargetNum" placeholder="Pontos célszám (becsléshez)" style="display:none;">
+        </div>
+
+        <button class="btn btn-green" onclick="saveQuestion()">💾 Kérdés Mentése a Bankba</button>
+      </div>
+
+      <!-- RIGHT: Filterable Bank List -->
+      <div class="card" style="display:flex;flex-direction:column;gap:5px;overflow:hidden;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.84rem;color:var(--accent2);">Meglévő kérdések</strong>
+          <div style="display:flex;gap:4px;">
+            <select id="bankFilterCompLang" style="width:auto;font-size:0.74rem;padding:2px 6px;" onchange="renderBankList()">
+              <option value="ALL">Minden nyelv</option>
+              <option value="HU">🇭🇺 HU</option>
+              <option value="RO">🇷🇴 RO</option>
+              <option value="DE">🇩🇪 DE</option>
+              <option value="EN">🇬🇧 EN</option>
+              <option value="ALL_UNIV">🌐 Univerzális</option>
+            </select>
+            <select id="bankFilterSubj" style="width:auto;font-size:0.74rem;padding:2px 6px;" onchange="renderBankList()">
+              <option value="ALL">Minden tantárgy</option>
+            </select>
+          </div>
+        </div>
+        <input type="text" id="bankSearchInput" placeholder="Keresés szöveg, tag, híres ember vagy téma alapján..." oninput="renderBankList()">
+        <div class="scroll-y" id="bankListContainer" style="flex:1;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: CATEGORY, TAG & FAMOUS PEOPLE MANAGEMENT -->
+  <section id="viewTax" class="view">
+    <div class="grid-2">
+      <!-- LEFT: Subjects, Main Categories, Sub-Topics & Languages -->
+      <div class="card scroll-y">
+        <strong style="font-size:0.86rem;color:var(--accent);">🗂️ Tantárgyak, Főkategóriák, Altémák & Nyelvek bővítése</strong>
+
+        <div class="step-box">
+          <div class="step-lbl">Új Tantárgy hozzáadása</div>
+          <div class="form-3col">
+            <input type="text" id="newSubjName" placeholder="Tantárgy neve (pl. Informatika)">
+            <input type="text" id="newSubjIcon" placeholder="Ikon (pl. 💻)" value="📚">
+            <button class="btn btn-green btn-sm" onclick="addTaxonomySubject()">+ Tantárgy</button>
+          </div>
+        </div>
+
+        <div class="step-box">
+          <div class="step-lbl">Témakör-fa bővítése (Tantárgy → Főkategória → Altéma)</div>
+          <div class="form-3col">
+            <select id="taxSubjSel"></select>
+            <input type="text" id="taxMainCatInp" placeholder="Főkategória (pl. Magyar földrajz)">
+            <input type="text" id="taxSubTopicInp" placeholder="Altéma (pl. Magyar tájak)">
+          </div>
+          <button class="btn btn-gold btn-sm" onclick="addTaxonomyTopic()">+ Kategória / Altéma mentése</button>
+        </div>
+
+        <div class="step-box">
+          <div class="step-lbl">Új Idegen Nyelv hozzáadása a szótársegédhez</div>
+          <div class="form-3col">
+            <input type="text" id="newLangName" placeholder="Nyelv (pl. Olasz)">
+            <input type="text" id="newLangCode" placeholder="Kód (pl. IT)" maxlength="3">
+            <input type="text" id="newLangTts" placeholder="TTS kód (pl. it-IT)">
+          </div>
+          <button class="btn btn-sm" onclick="addTaxonomyLanguage()">+ Nyelv hozzáadása</button>
+        </div>
+
+        <div style="font-size:0.78rem;font-weight:700;color:var(--accent2);">Jelenlegi kategória-fa:</div>
+        <div class="scroll-y" id="taxTreeDisplay" style="flex:1;"></div>
+      </div>
+
+      <!-- RIGHT: Famous People, Professions & Tags -->
+      <div class="card scroll-y">
+        <strong style="font-size:0.86rem;color:var(--accent2);">🌟 Híres emberek, Szakmák & Címkék (#tagek)</strong>
+
+        <div class="step-box">
+          <div class="step-lbl">Új Szakma / Terület kategória</div>
+          <div style="display:flex;gap:5px;">
+            <input type="text" id="newProfInput" placeholder="Pl. Csillagászat, Festészet...">
+            <button class="btn btn-sm" onclick="addProfession()">+ Szakma</button>
+          </div>
+        </div>
+
+        <div class="step-box">
+          <div class="step-lbl">Híres személy rögzítése szakmával</div>
+          <div class="form-3col">
+            <input type="text" id="newPersonName" placeholder="Név (pl. Gustave Eiffel)">
+            <select id="newPersonProf"></select>
+            <button class="btn btn-green btn-sm" onclick="addFamousPerson()">+ Személy</button>
+          </div>
+        </div>
+
+        <div class="step-box">
+          <div class="step-lbl">Új kereshető Címke (#tag)</div>
+          <div style="display:flex;gap:5px;">
+            <input type="text" id="newTagInput" placeholder="Pl. reformkor, madarak, Nobel-díj...">
+            <button class="btn btn-gold btn-sm" onclick="addGlobalTag()">+ Tag</button>
+          </div>
+        </div>
+
+        <div style="font-size:0.76rem;font-weight:700;color:var(--accent);">Rögzített híres emberek és szakmák:</div>
+        <div id="famousPeopleDisplay" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+
+        <div style="font-size:0.76rem;font-weight:700;color:var(--accent);margin-top:4px;">Elérhető #tagek:</div>
+        <div id="tagsDisplay" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: AUTOMATIC BATCH TRANSLATOR & CLONER -->
+  <section id="viewTrans" class="view">
+    <div class="card scroll-y" style="flex:1;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <div>
+          <strong style="font-size:0.9rem;color:var(--accent2);">🌐 Automatikus Feladatsor-fordító & Klónozó (1 kattintással)</strong>
+          <div style="font-size:0.74rem;color:var(--muted);">Válassz ki egy meglévő témakört (pl. Földrajz → Európa városai), és fordítsd le automatikusan románra, németre vagy angolra!</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-gold" onclick="runBatchTranslation()">⚡ Kiválasztottak automatikus fordítása</button>
+          <button class="btn btn-green" id="btnSaveTranslated" style="display:none;" onclick="saveAllTranslatedQuestions()">💾 Összes lefordított mentése a Bankba</button>
+        </div>
+      </div>
+
+      <div class="step-box">
+        <div class="form-3col">
+          <div>
+            <label style="font-size:0.68rem;color:var(--muted);">Forrás nyelv</label>
+            <select id="trSrcLang" onchange="refreshTransSourceList()">
+              <option value="HU" selected>🇭🇺 Magyar (HU)</option>
+              <option value="RO">🇷🇴 Román (RO)</option>
+              <option value="DE">🇩🇪 Német (DE)</option>
+              <option value="EN">🇬🇧 Angol (EN)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.68rem;color:var(--accent2);font-weight:700;">Célnyelv (mire fordítsuk?)</label>
+            <select id="trDstLang">
+              <option value="RO" selected>🇷🇴 Román (RO)</option>
+              <option value="DE">🇩🇪 Német (DE)</option>
+              <option value="EN">🇬🇧 Angol (EN)</option>
+              <option value="HU">🇭🇺 Magyar (HU)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.68rem;color:var(--muted);">Tantárgy szűrő</label>
+            <select id="trSubjFilter" onchange="refreshTransSourceList()">
+              <option value="ALL">Minden tantárgy</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-2col">
+          <input type="text" id="trTopicFilter" placeholder="Téma vagy kulcsszó szűrő (pl. Európa városai)..." oninput="refreshTransSourceList()">
+          <span style="font-size:0.75rem;color:var(--accent);align-self:center;" id="trStatusMsg">Készen áll a fordításra.</span>
+        </div>
+      </div>
+
+      <div class="scroll-y" id="transPreviewList" style="flex:1;"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: DUOLINGO REPORTS, STUDENT Q&A & EMAIL FEEDBACK -->
+  <section id="viewInbox" class="view">
+    <div class="grid-2">
+      <!-- LEFT: Duolingo Bug Reports + Student Questions -->
+      <div class="card scroll-y">
+        <strong style="font-size:0.85rem;color:var(--accent2);">🚩 Duolingo-típusú Kérdés-hibajelentések</strong>
+        <div class="scroll-y" id="reportsListBox" style="max-height:220px;"></div>
+
+        <strong style="font-size:0.85rem;color:var(--accent);margin-top:4px;">🙋 Diákok kérdései / üzenetei a tanárnak</strong>
+        <div class="scroll-y" id="teacherInboxBox" style="flex:1;"></div>
+      </div>
+
+      <!-- RIGHT: Teacher Email Feedback Sender -->
+      <div class="card scroll-y">
+        <strong style="font-size:0.85rem;color:var(--green);">✉️ Versenyeredmény & Tanári Értékelés küldése e-mailben</strong>
+        <p style="font-size:0.74rem;color:var(--muted);">Válassz egy e-mail címmel rendelkező diákot, vagy írd be az adatait. A rendszer az eredmény alapján automatikusan felajánlja a bátorító szöveget, amit kiegészíthetsz.</p>
+
+        <div class="form-2col">
+          <select id="fbStudentSel" onchange="onSelectFeedbackStudent()">
+            <option value="">-- Válassz diákot a váróból --</option>
+          </select>
+          <input type="text" id="fbRaceTitle" placeholder="Verseny neve (pl. 3. Földrajz futam)">
+        </div>
+
+        <div class="form-2col">
+          <input type="email" id="fbEmailTo" placeholder="Diák e-mail címe...">
+          <input type="text" id="fbResultStr" placeholder="Eredmény (pl. 850 pont – 85%)" oninput="updateFeedbackPreview()">
+        </div>
+
+        <select id="fbTierSel" onchange="updateFeedbackPreview()">
+          <option value="excellent">🌟 Kiváló (80%+) → "Gratulálok! Kiváló teljesítményt nyújtottál!"</option>
+          <option value="good">👍 Közepes / Jó (50–79%) → "Ügyes vagy! Szép eredmény!"</option>
+          <option value="encourage">💪 Gyengécske (&lt;50%) → "Ne csüggedj, gyere még gyakorolni, legközelebb még jobban fog menni!"</option>
+        </select>
+
+        <textarea id="fbCustomNote" rows="3" placeholder="Személyes tanári megjegyzés (opcionális)..." oninput="updateFeedbackPreview()"></textarea>
+
+        <div class="step-box">
+          <div class="step-lbl">E-mail előnézet:</div>
+          <pre id="fbEmailPreview" style="white-space:pre-wrap;font-size:0.76rem;color:#e2e8f0;font-family:inherit;"></pre>
+        </div>
+
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-green" style="flex:1;" onclick="sendFeedbackMailto()">📧 Megnyitás levelezőben (Küldés)</button>
+          <button class="btn btn-gold" onclick="copyFeedbackText()">📋 Szöveg másolása</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 6: TEACHER ACCOUNT, BILLING/LICENSE & MULTI-TEACHER ADMIN -->
+  <section id="viewAccount" class="view">
+    <div class="grid-2">
+      <!-- LEFT: Current Teacher Profile & License Activation -->
+      <div class="card scroll-y">
+        <strong style="font-size:0.88rem;color:var(--accent2);">👤 Saját Tanári Fiók & Teremkód</strong>
+        <div class="step-box" id="myTeacherProfileBox"></div>
+
+        <div class="step-box" style="border-color:var(--green);">
+          <div class="step-lbl" style="color:var(--green);">💳 Tanári Pro Licenc Kiváltása & Aktiválása</div>
+          <p style="font-size:0.75rem;color:var(--muted);">A teljes tanári hozzáférés (korlátlan élő versenyek, saját teremkód, automatikus fordító és e-mail értékelő) egy szerény éves/féléves hozzájárulással váltható ki.</p>
+          <div id="billingCheckoutBox" style="display:flex;flex-direction:column;gap:6px;">
+            <a id="paymentLinkAnchor" href="#" target="_blank" class="btn btn-gold" style="text-align:center;text-decoration:none;display:none;">💳 Online díjfizetés / Licenc kiváltása</a>
+            <div style="font-size:0.74rem;color:#e2e8f0;" id="billingInstructionsText">Fizetés után (vagy az adminisztrátortól kapott) aktiváló kódot írd be ide:</div>
+            <div style="display:flex;gap:5px;">
+              <input type="text" id="activateKeyInput" placeholder="Pl. TR-PRO-2026-XXXX">
+              <button class="btn btn-green" onclick="redeemLicenseCode()">Aktiválás 🔓</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Master Admin Panel (visible to 'admin' / master account, or info for regular teachers) -->
+      <div class="card scroll-y" id="masterAdminCol">
+        <strong style="font-size:0.88rem;color:var(--accent);">🛡️ Főadminisztrátori Kezelőpult (Kollégák & Díjfizetés)</strong>
+
+        <div class="step-box">
+          <div class="step-lbl">Fizetési link & Díjszabás beállítása (Stripe / PayPal / Barion / Utalás)</div>
+          <div class="form-2col">
+            <input type="text" id="cfgPayUrl" placeholder="Fizetési URL (pl. https://buy.stripe.com/...)">
+            <input type="text" id="cfgPriceLabel" placeholder="Díj leírása (pl. 2 900 Ft / tanév)">
+          </div>
+          <input type="text" id="cfgPayNote" placeholder="Utalási / fizetési tájékoztató szöveg a kollégáknak...">
+          <button class="btn btn-sm btn-gold" onclick="saveBillingConfig()">💾 Fizetési beállítások mentése</button>
+        </div>
+
+        <div class="step-box">
+          <div class="step-lbl">Új Licenckód generálása kollégának</div>
+          <div style="display:flex;gap:5px;">
+            <input type="text" id="genLicenseNote" placeholder="Kinek készül? (pl. Kiss Péter – Gyula)">
+            <button class="btn btn-sm btn-green" onclick="generateNewLicenseKey()">⚡ Kód generálása</button>
+          </div>
+          <div id="licenseKeysList" style="display:flex;flex-direction:column;gap:4px;max-height:110px;overflow-y:auto;"></div>
+        </div>
+
+        <strong style="font-size:0.8rem;color:var(--accent2);">Regisztrált Tanárok (<span id="teachersCountBadge">0</span> fő)</strong>
+        <div class="scroll-y" id="registeredTeachersList" style="flex:1;"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDummyKeyForPublicRTDB",
+  authDomain: "multiply-game-ac243.firebaseapp.com",
+  databaseURL: "https://multiply-game-ac243-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "multiply-game-ac243"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.database();
+
+
+const COMP_LANGUAGES = [
+  { code: "HU", name: "Magyar", flag: "🇭🇺" },
+  { code: "RO", name: "Română (Román)", flag: "🇷🇴" },
+  { code: "DE", name: "Deutsch (Német)", flag: "🇩🇪" },
+  { code: "EN", name: "English (Angol)", flag: "🇬🇧" }
+];
+
+const DEFAULT_TAXONOMY = {
+  compLanguages: COMP_LANGUAGES,
+  subjects: [
+    { name: "Földrajz", icon: "🌍", mainCats: { "Magyar földrajz": ["Magyarország tájai", "Vizek és hegységek"], "Európa földrajza": ["Európa városai", "Európa nevezetességei", "Fővárosok"] } },
+    { name: "Történelem", icon: "🏛️", mainCats: { "Magyar történelem": ["Magyar középkor", "Reformkor és 1848"], "Egyetemes történelem": ["Ókor", "Felfedezések"] } },
+    { name: "Matematika", icon: "📐", mainCats: { "Számelmélet": ["Gyökvonás és becslés", "Törtek és százalék"], "Geometria": ["Síkidomok", "Testek"] } },
+    { name: "Természettudományok", icon: "🔬", mainCats: { "Biológia": ["Madarak és élővilág", "Emberi test"], "Fizika és Kémia": ["Felfedezések", "Természeti jelenségek"] } },
+    { name: "Zene", icon: "🎵", mainCats: { "Komolyzene": ["Zeneszerzők és művek", "Hangszerek"], "Zenetörténet": ["Híres dallamok"] } },
+    { name: "Idegen nyelvek", icon: "🗣️", mainCats: { "Német": ["Német alapszókincs", "Német nyelvtan"], "Francia": ["Francia szókincs", "Francia hallás utáni értés"], "Angol": ["Angol alapszókincs", "Rendhagyó igék"] } },
+    { name: "Tudományos és latin nevek", icon: "🧬", mainCats: { "Biológia": ["Biológia – Madarak", "Növénytan"], "Jog és Történelem": ["Római jogi kifejezések"] } },
+    { name: "Idézetek és szólások", icon: "📜", mainCats: { "Irodalom és történelem": ["Történelmi mondások", "Magyar közmondások"] } },
+    { name: "Híres emberek", icon: "🌟", mainCats: { "Építészet": ["Híres építészek"], "Irodalom": ["Magyar költők és írók", "Világirodalom"], "Tudomány": ["Feltalálók és tudósok"] } }
+  ],
+  languages: [
+    { code: "DE", name: "Német", tts: "de-DE" },
+    { code: "FR", name: "Francia", tts: "fr-FR" },
+    { code: "EN", name: "Angol", tts: "en-GB" },
+    { code: "RO", name: "Román", tts: "ro-RO" },
+    { code: "ES", name: "Spanyol", tts: "es-ES" }
+  ],
+  professions: ["Építészet", "Irodalom", "Tudomány", "Történelem", "Zene és művészet", "Sport"],
+  famousPeople: [
+    { name: "Gustave Eiffel", profession: "Építészet" },
+    { name: "Petőfi Sándor", profession: "Irodalom" },
+    { name: "Jókai Mór", profession: "Irodalom" },
+    { name: "Julius Caesar", profession: "Történelem" },
+    { name: "Szent-Györgyi Albert", profession: "Tudomány" }
+  ],
+  tags: ["híres emberek", "Gustave Eiffel", "Petőfi Sándor", "Jókai Mór", "Julius Caesar", "madarak", "szókincs", "1848"]
+};
+
+const DEFAULT_QUESTIONS = [
+  {
+    id: "q_music_univ_1",
+    compLang: "ALL",
+    subject: "Zene",
+    mainCat: "Komolyzene",
+    topic: "Zeneszerzők és művek",
+    grade: "6. osztály",
+    difficulty: "easy",
+    type: "text_choice",
+    text: "🎵 Ludwig van Beethoven – Symphony No. 5 (Op. 67)",
+    image: "",
+    media: { kind: "audio", url: "https://upload.wikimedia.org/wikipedia/commons/5/5b/Ludwig_van_Beethoven_-_symphony_no._5_in_c_minor%2C_op._67_-_i._allegro_con_brio.ogg" },
+    tags: ["zene", "Beethoven", "univerzális"],
+    person: "Ludwig van Beethoven",
+    profession: "Zene és művészet",
+    options: [
+      { text: "Ludwig van Beethoven", img: "" },
+      { text: "Wolfgang Amadeus Mozart", img: "" },
+      { text: "Johann Sebastian Bach", img: "" },
+      { text: "Antonio Vivaldi", img: "" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["Beethoven", "Ludwig van Beethoven"],
+    targetNumber: null
+  },
+  {
+    id: "q_geo_eu_cities_1",
+    compLang: "HU",
+    subject: "Földrajz",
+    mainCat: "Európa földrajza",
+    topic: "Európa városai",
+    grade: "6. osztály",
+    difficulty: "easy",
+    type: "text_choice",
+    text: "Melyik európai fővárosban található a Colosseum?",
+    image: "",
+    media: null,
+    tags: ["Európa városai", "Róma", "Olaszország"],
+    person: "",
+    profession: "",
+    options: [
+      { text: "Róma", img: "" },
+      { text: "Athén", img: "" },
+      { text: "Madrid", img: "" },
+      { text: "Lisszabon", img: "" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["Róma"],
+    targetNumber: null
+  },
+  {
+    id: "q_geo_1",
+    compLang: "HU",
+    subject: "Földrajz",
+    mainCat: "Magyar földrajz",
+    topic: "Magyarország tájai",
+    grade: "5. osztály",
+    difficulty: "easy",
+    type: "img_options",
+    text: "Melyik kép ábrázolja a Hortobágyot (Kilenclyukú híd)?",
+    image: "",
+    media: null,
+    tags: ["magyar tájak", "Hortobágy"],
+    person: "",
+    profession: "",
+    options: [
+      { text: "Hortobágy", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Nine-arched_Bridge_in_Hortob%C3%A1gy%2C_Hungary.jpg/640px-Nine-arched_Bridge_in_Hortob%C3%A1gy%2C_Hungary.jpg" },
+      { text: "Balaton", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Tihany_Abbey_and_Lake_Balaton.jpg/640px-Tihany_Abbey_and_Lake_Balaton.jpg" },
+      { text: "Országház", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Budapest_Parliament_2018.jpg/640px-Budapest_Parliament_2018.jpg" },
+      { text: "Eger vára", img: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Eger_Castle_aerial.jpg/640px-Eger_Castle_aerial.jpg" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["Hortobágy"],
+    targetNumber: null
+  },
+  {
+    id: "q_geo_ro_1",
+    compLang: "RO",
+    subject: "Földrajz",
+    mainCat: "Európa földrajza",
+    topic: "Fővárosok",
+    grade: "5. osztály",
+    difficulty: "easy",
+    type: "text_choice",
+    text: "Care este cel mai lung fluviu care traversează România?",
+    image: "",
+    media: null,
+    tags: ["geografie", "Dunărea", "România"],
+    person: "",
+    profession: "",
+    options: [
+      { text: "Dunărea", img: "" },
+      { text: "Mureșul", img: "" },
+      { text: "Oltul", img: "" },
+      { text: "Prutul", img: "" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["Dunărea", "Dunarea"],
+    targetNumber: null
+  },
+  {
+    id: "q_lang_de_for_ro_1",
+    compLang: "RO",
+    subject: "Idegen nyelvek",
+    mainCat: "Német",
+    topic: "Német alapszókincs",
+    grade: "6. osztály",
+    difficulty: "easy",
+    type: "text_choice",
+    text: "[DE – Substantiv] Ascultă și alege traducerea corectă în română: 'der Tisch, die Tische'",
+    image: "",
+    media: { kind: "tts", lang: "de-DE", text: "der Tisch, die Tische" },
+    tags: ["germană", "vocabular", "substantiv"],
+    person: "",
+    profession: "",
+    options: [
+      { text: "masă – mese", img: "" },
+      { text: "scaun – scaune", img: "" },
+      { text: "carte – cărți", img: "" },
+      { text: "fereastră – ferestre", img: "" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["masă", "masa"],
+    targetNumber: null
+  },
+  {
+    id: "q_lang_de_for_ro_2",
+    compLang: "RO",
+    subject: "Idegen nyelvek",
+    mainCat: "Német",
+    topic: "Német nyelvtan",
+    grade: "7. osztály",
+    difficulty: "easy",
+    type: "text_input",
+    text: "[DE – Verb] Ce înseamnă în limba română verbul german 'sprechen'?",
+    image: "",
+    media: { kind: "tts", lang: "de-DE", text: "sprechen" },
+    tags: ["germană", "verbe"],
+    person: "",
+    profession: "",
+    options: [],
+    correctIndex: 0,
+    acceptedAnswers: ["a vorbi", "vorbi", "vorbesc"],
+    targetNumber: null
+  },
+  {
+    id: "q_geo_2",
+    compLang: "HU",
+    subject: "Földrajz",
+    mainCat: "Európa földrajza",
+    topic: "Európa nevezetességei",
+    grade: "6. osztály",
+    difficulty: "easy",
+    type: "img_q_text",
+    text: "Mit ábrázol a kép, amelyet Gustave Eiffel tervezett?",
+    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Tour_Eiffel_Wikimedia_Commons_%282%29.jpg/640px-Tour_Eiffel_Wikimedia_Commons_%282%29.jpg",
+    media: null,
+    tags: ["híres emberek", "Gustave Eiffel", "Párizs"],
+    person: "Gustave Eiffel",
+    profession: "Építészet",
+    options: [],
+    correctIndex: 0,
+    acceptedAnswers: ["Eiffel-torony", "Eiffel torony", "Párizs", "Paris"],
+    targetNumber: null
+  },
+  {
+    id: "q_fam_1",
+    compLang: "HU",
+    subject: "Híres emberek",
+    mainCat: "Irodalom",
+    topic: "Magyar költők és írók",
+    grade: "6. osztály",
+    difficulty: "easy",
+    type: "text_choice",
+    text: "Melyik híres magyar író műve 'Az arany ember' és 'A kőszívű ember fiai'?",
+    image: "",
+    media: null,
+    tags: ["híres emberek", "Jókai Mór", "irodalom"],
+    person: "Jókai Mór",
+    profession: "Irodalom",
+    options: [
+      { text: "Jókai Mór", img: "" },
+      { text: "Petőfi Sándor", img: "" },
+      { text: "Mikszáth Kálmán", img: "" },
+      { text: "Arany János", img: "" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["Jókai Mór"],
+    targetNumber: null
+  },
+  {
+    id: "q_fam_2",
+    compLang: "HU",
+    subject: "Híres emberek",
+    mainCat: "Irodalom",
+    topic: "Magyar költők és írók",
+    grade: "5. osztály",
+    difficulty: "easy",
+    type: "text_input",
+    text: "Ki írta a Nemzeti dalt és a János vitézt?",
+    image: "",
+    media: null,
+    tags: ["híres emberek", "Petőfi Sándor", "1848"],
+    person: "Petőfi Sándor",
+    profession: "Irodalom",
+    options: [],
+    correctIndex: 0,
+    acceptedAnswers: ["Petőfi Sándor", "Petőfi"],
+    targetNumber: null
+  },
+  {
+    id: "q_math_1",
+    compLang: "HU",
+    subject: "Matematika",
+    mainCat: "Számelmélet",
+    topic: "Gyökvonás és becslés",
+    grade: "8. osztály",
+    difficulty: "hard",
+    type: "estimate",
+    text: "Mennyi √2 (gyök kettő) értéke két tizedesjegyre? A legközelebbi tipp nyer!",
+    image: "",
+    media: null,
+    tags: ["gyökvonás", "becslés"],
+    person: "",
+    profession: "",
+    options: [],
+    correctIndex: 0,
+    acceptedAnswers: ["1.41", "1,41"],
+    targetNumber: 1.4142
+  },
+  {
+    id: "q_hist_1",
+    compLang: "HU",
+    subject: "Történelem",
+    mainCat: "Magyar történelem",
+    topic: "Magyar középkor",
+    grade: "6. osztály",
+    difficulty: "easy",
+    type: "text_input",
+    text: "Melyik évben volt a mohácsi vész?",
+    image: "",
+    media: null,
+    tags: ["Mohács", "középkor"],
+    person: "",
+    profession: "",
+    options: [],
+    correctIndex: 0,
+    acceptedAnswers: ["1526", "1526-ban", "1526. augusztus 29."],
+    targetNumber: null
+  },
+  {
+    id: "q_sci_1",
+    compLang: "HU",
+    subject: "Tudományos és latin nevek",
+    mainCat: "Biológia",
+    topic: "Biológia – Madarak",
+    grade: "5. osztály",
+    difficulty: "easy",
+    type: "img_q_choice",
+    text: "Milyen madár látható a képen? (Tudományos neve: Hirundo rustica)",
+    image: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Landsvale.jpg/640px-Landsvale.jpg",
+    sciName: "Hirundo rustica",
+    media: { kind: "audio", url: "https://upload.wikimedia.org/wikipedia/commons/6/6b/Hirundo_rustica.ogg" },
+    tags: ["madarak", "latin név"],
+    person: "",
+    profession: "",
+    options: [
+      { text: "Füsti fecske", img: "" },
+      { text: "Molnárfecske", img: "" },
+      { text: "Fekete rigó", img: "" },
+      { text: "Seregély", img: "" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["Füsti fecske"],
+    targetNumber: null
+  },
+  {
+    id: "q_quote_1",
+    compLang: "HU",
+    subject: "Idézetek és szólások",
+    mainCat: "Irodalom és történelem",
+    topic: "Történelmi mondások",
+    grade: "7. osztály",
+    difficulty: "easy",
+    type: "text_choice",
+    text: "Mit jelent Julius Caesar híres mondása: 'Alea iacta est'?",
+    image: "",
+    media: null,
+    tags: ["híres emberek", "Julius Caesar", "latin"],
+    person: "Julius Caesar",
+    profession: "Történelem",
+    options: [
+      { text: "A kocka el van vetve", img: "" },
+      { text: "Jöttem, láttam, győztem", img: "" },
+      { text: "Te is, fiam, Brutus?", img: "" },
+      { text: "A cél szentesíti az eszközt", img: "" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["A kocka el van vetve"],
+    targetNumber: null
+  },
+  {
+    id: "q_lang_1",
+    compLang: "HU",
+    subject: "Idegen nyelvek",
+    mainCat: "Német",
+    topic: "Német alapszókincs",
+    grade: "6. osztály",
+    difficulty: "easy",
+    type: "text_choice",
+    text: "[DE – Főnév] Hallgasd meg és válaszd ki a helyes névelőt és többes számot: 'Tisch' (asztal)",
+    image: "",
+    media: { kind: "tts", lang: "de-DE", text: "der Tisch, die Tische" },
+    tags: ["német", "szókincs"],
+    person: "",
+    profession: "",
+    options: [
+      { text: "der Tisch – die Tische", img: "" },
+      { text: "die Tisch – die Tischen", img: "" },
+      { text: "das Tisch – die Tischer", img: "" },
+      { text: "der Tisch – die Tischs", img: "" }
+    ],
+    correctIndex: 0,
+    acceptedAnswers: ["der Tisch", "der"],
+    targetNumber: null
+  },
+  {
+    id: "q_lang_2",
+    compLang: "HU",
+    subject: "Idegen nyelvek",
+    mainCat: "Francia",
+    topic: "Francia hallás utáni értés",
+    grade: "7. osztály",
+    difficulty: "easy",
+    type: "text_input",
+    text: "[FR – Kifejezés] Hallgasd meg a francia mondatot és írd le magyarul, mit jelent!",
+    image: "",
+    media: { kind: "tts", lang: "fr-FR", text: "Je mange une pomme rouge." },
+    tags: ["francia", "szókincs"],
+    person: "",
+    profession: "",
+    options: [],
+    correctIndex: 0,
+    acceptedAnswers: ["Egy piros almát eszek", "Piros almát eszem", "Egy piros almát eszem", "Almát eszem"],
+    targetNumber: null
+  }
+];
+
+const MASTER_PASS = "elek";
+let currentTeacher = null; // { username, fullName, school, email, plan: 'master'|'pro'|'trial', roomCode }
+let taxonomy = JSON.parse(JSON.stringify(DEFAULT_TAXONOMY));
+let bankList = [...DEFAULT_QUESTIONS];
+let currentPool = {};
+let currentLiveScores = {};
+let activeRunId = null;
+let olympiadRound = 1;
+let billingConfig = { payUrl: "", priceLabel: "2 900 Ft / tanév", payNote: "Fizetés után aktiváló kóddal azonnal feloldható a teljes tanári fiók." };
+
+async function sha256Hex(str) {
+  const buf = new TextEncoder().encode(str);
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function switchAuthTab(tab) {
+  const isLogin = tab === "login";
+  document.getElementById("authLoginPane").style.display = isLogin ? "flex" : "none";
+  document.getElementById("authRegPane").style.display = isLogin ? "none" : "flex";
+  document.getElementById("tabLoginTeacherBtn").style.background = isLogin ? "var(--accent)" : "var(--panel-light)";
+  document.getElementById("tabLoginTeacherBtn").style.color = isLogin ? "#0f172a" : "var(--text)";
+  document.getElementById("tabRegTeacherBtn").style.background = !isLogin ? "var(--green)" : "var(--panel-light)";
+  document.getElementById("tabRegTeacherBtn").style.color = !isLogin ? "#052e16" : "var(--text)";
+}
+
+async function loginTeacher() {
+  const rawUser = document.getElementById("loginUserInp").value.trim().toLowerCase();
+  const pass = document.getElementById("loginPassInp").value.trim();
+  const err = document.getElementById("lockErr");
+  if (!pass) { err.textContent = "Add meg a jelszavad!"; return; }
+
+  // Master Admin shortcut ('admin' or empty username with master password)
+  if ((rawUser === "admin" || rawUser === "") && pass === MASTER_PASS) {
+    enterTeacherWorkspace({
+      username: "admin",
+      fullName: "Főadminisztrátor",
+      school: "Központi Rendszer",
+      email: "",
+      plan: "master",
+      roomCode: "KOZPONTI"
+    });
+    return;
+  }
+
+  if (!rawUser) { err.textContent = "Add meg a felhasználóneved!"; return; }
+  const snap = await db.ref("therace/teachers/" + rawUser).once("value");
+  const tData = snap.val();
+  if (!tData) { err.textContent = "Nincs ilyen felhasználónév regisztrálva!"; return; }
+  if (tData.suspended) { err.textContent = "Ez a tanári fiók fel van függesztve."; return; }
+
+  const pHash = await sha256Hex(pass);
+  if (tData.passHash !== pHash) { err.textContent = "Hibás jelszó!"; return; }
+
+  enterTeacherWorkspace(tData);
+}
+
+async function registerTeacher() {
+  const fullName = document.getElementById("regFullName").value.trim();
+  const school = document.getElementById("regSchool").value.trim();
+  const email = document.getElementById("regEmail").value.trim();
+  const username = document.getElementById("regUsername").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const pass = document.getElementById("regPass").value.trim();
+  const licCode = document.getElementById("regLicenseCode").value.trim().toUpperCase();
+  const err = document.getElementById("regErr");
+
+  if (!fullName || username.length < 3 || pass.length < 4) {
+    err.textContent = "Add meg a neved, legalább 3 karakteres felhasználónevet és 4 karakteres jelszót!";
+    return;
+  }
+  if (username === "admin") { err.textContent = "Az 'admin' név foglalt."; return; }
+
+  const existing = await db.ref("therace/teachers/" + username).once("value");
+  if (existing.exists()) { err.textContent = "Ez a felhasználónév már foglalt, válassz másikat!"; return; }
+
+  let plan = "trial";
+  if (licCode) {
+    const licSnap = await db.ref("therace/licenses/" + licCode).once("value");
+    const lic = licSnap.val();
+    if (lic && !lic.usedBy) {
+      plan = "pro";
+      await db.ref("therace/licenses/" + licCode).update({ usedBy: username, usedAt: Date.now() });
+    } else {
+      err.textContent = "Érvénytelen vagy már felhasznált licenckód (hagyd üresen a próba belépéshez)!";
+      return;
+    }
+  }
+
+  const passHash = await sha256Hex(pass);
+  const roomCode = username.toUpperCase();
+  const teacherObj = {
+    username, fullName, school, email, passHash,
+    plan, roomCode, suspended: false, createdAt: Date.now()
+  };
+  await db.ref("therace/teachers/" + username).set(teacherObj);
+  enterTeacherWorkspace(teacherObj);
+}
+
+function enterTeacherWorkspace(tObj) {
+  currentTeacher = tObj;
+  localStorage.setItem("therace_teacher", JSON.stringify(tObj));
+  document.getElementById("adminNav").style.display = "flex";
+  const badge = tObj.plan === "master" ? "👑 ADMIN" : (tObj.plan === "pro" ? "⭐ PRO" : "🆓 PRÓBA");
+  document.getElementById("teacherHeaderBadge").textContent = `• ${tObj.fullName} [${badge}] • Terem: ${tObj.roomCode}`;
+  switchAdminView("race");
+  initAdminListeners();
+  renderAccountView();
+}
+
+function logoutTeacher() {
+  localStorage.removeItem("therace_teacher");
+  currentTeacher = null;
+  document.getElementById("adminNav").style.display = "none";
+  switchAdminView("lock");
+  document.getElementById("viewLock").classList.add("active");
+}
+
+function switchAdminView(v) {
+  document.querySelectorAll(".view").forEach(el => el.classList.remove("active"));
+  const map = { race: "viewRace", bank: "viewBank", tax: "viewTax", trans: "viewTrans", inbox: "viewInbox", account: "viewAccount" };
+  document.getElementById(map[v]).classList.add("active");
+  ["Race", "Bank", "Tax", "Trans", "Inbox", "Account"].forEach(k => {
+    document.getElementById("nav" + k + "Btn").classList.toggle("active", k.toLowerCase() === v);
+  });
+  if (v === "trans") refreshTransSourceList();
+}
+
+function initAdminListeners() {
+  db.ref("therace/taxonomy").on("value", snap => {
+    const val = snap.val();
+    if (val && val.subjects) taxonomy = val;
+    syncTaxonomyUI();
+  });
+
+  db.ref("therace/question_bank").on("value", snap => {
+    const val = snap.val();
+    const arr = [];
+    if (val) {
+      Object.values(val).forEach(group => {
+        if (group && typeof group === "object") {
+          Object.values(group).forEach(q => arr.push(q));
+        }
+      });
+    }
+    bankList = arr.length > 0 ? arr : [...DEFAULT_QUESTIONS];
+    document.getElementById("bankCountBadge").textContent = bankList.length;
+    syncTaxonomyUI();
+    renderBankList();
+    updateWizardPreviewCount();
+  });
+
+  db.ref("therace/settings").on("value", snap => {
+    const s = snap.val();
+    if (s) {
+      if (s.refereeMode) document.getElementById("wizModeSel").value = s.refereeMode;
+      if (s.chatPolicy) document.getElementById("chatPolicySel").value = s.chatPolicy;
+    }
+  });
+
+  db.ref("therace/pool").on("value", snap => {
+    currentPool = snap.val() || {};
+    const list = Object.values(currentPool);
+    document.getElementById("adminPoolCount").textContent = list.length;
+    document.getElementById("adminRoster").innerHTML = list.map(p => `
+      <span class="player-chip"><strong style="color:var(--accent2);">[${p.compLang || "HU"}]</strong> ${p.name}${p.email ? ' ✉️' : ''} <span class="kick-x" onclick="kickPlayer('${p.id}')">✕</span></span>
+    `).join("");
+
+    const sortedOly = [...list].sort((a, b) => (b.olyPoints || 0) - (a.olyPoints || 0));
+    document.getElementById("adminOlyFeed").innerHTML = sortedOly.map((p, i) => `
+      <div class="feed-row"><span>#${i+1} ${p.name}</span><strong style="color:var(--green);">${p.olyPoints || 0} pt</strong></div>
+    `).join("");
+
+    const fbSel = document.getElementById("fbStudentSel");
+    const prevVal = fbSel.value;
+    fbSel.innerHTML = `<option value="">-- Válassz diákot (${list.length} fő) --</option>` +
+      list.map(p => `<option value="${p.id}">${p.name} (${p.lastScore || 0} pt${p.email ? ' – ' + p.email : ' – nincs e-mail'})</option>`).join("");
+    if (prevVal && currentPool[prevVal]) fbSel.value = prevVal;
+  });
+
+  db.ref("therace/live_state").on("value", snap => {
+    const st = snap.val();
+    if (st && st.status === "running") {
+      activeRunId = st.runId;
+      document.getElementById("liveStatusBadge").textContent = "FUTAM ZAJLIK (" + st.title + ")";
+      document.getElementById("liveStatusBadge").style.color = "var(--green)";
+      listenLiveScores(st.runId);
+    } else {
+      document.getElementById("liveStatusBadge").textContent = "Várakozik";
+      document.getElementById("liveStatusBadge").style.color = "var(--muted)";
+    }
+  });
+
+  listenReportsAndInbox();
+}
+
+function saveGlobalSettings() {
+  db.ref("therace/settings").set({
+    refereeMode: document.getElementById("wizModeSel").value,
+    chatPolicy: document.getElementById("chatPolicySel").value
+  });
+}
+
+function listenLiveScores(runId) {
+  db.ref(`therace/live_scores/${runId}`).on("value", snap => {
+    currentLiveScores = snap.val() || {};
+    const rows = Object.values(currentLiveScores).sort((a, b) => b.score - a.score);
+    document.getElementById("adminLiveFeed").innerHTML = rows.map((r, i) => `
+      <div class="feed-row"><span><strong>#${i+1}</strong> ${r.name}</span><span style="color:var(--accent2);font-weight:700;">${r.score} pont</span></div>
+    `).join("");
+  });
+}
+
+function kickPlayer(pid) { db.ref("therace/pool/" + pid).remove(); }
+
+// --- TAXONOMY & WIZARD SYNC ---
+function syncTaxonomyUI() {
+  const subjNames = [...new Set([...(taxonomy.subjects || []).map(s => s.name), ...bankList.map(q => q.subject)])];
+
+  // Wizard subject dropdown
+  const rSel = document.getElementById("raceSubjectSel");
+  const rPrev = rSel.value;
+  rSel.innerHTML = `<option value="Szorzótábla">✖️ Szorzótábla</option>` + subjNames.map(s => `<option value="${s}">${s}</option>`).join("");
+  if ([...rSel.options].some(o => o.value === rPrev)) rSel.value = rPrev;
+
+  // Editor & Taxonomy dropdowns
+  const edSel = document.getElementById("edSubject");
+  const edPrev = edSel.value;
+  edSel.innerHTML = subjNames.map(s => `<option value="${s}">${s}</option>`).join("");
+  if (edPrev && subjNames.includes(edPrev)) edSel.value = edPrev;
+
+  document.getElementById("taxSubjSel").innerHTML = subjNames.map(s => `<option value="${s}">${s}</option>`).join("");
+  document.getElementById("bankFilterSubj").innerHTML = `<option value="ALL">Minden tantárgy</option>` + subjNames.map(s => `<option value="${s}">${s}</option>`).join("");
+
+  // Languages
+  document.getElementById("langCode").innerHTML = (taxonomy.languages || []).map(l => `<option value="${l.code}">${l.name} (${l.code})</option>`).join("");
+
+  // Professions & Famous People
+  const profOpts = (taxonomy.professions || []).map(p => `<option value="${p}">${p}</option>`).join("");
+  document.getElementById("edProfession").innerHTML = `<option value="">Szakma / terület...</option>` + profOpts;
+  document.getElementById("newPersonProf").innerHTML = profOpts;
+  document.getElementById("raceProfSel").innerHTML = `<option value="ALL">Minden szakma / terület</option>` + profOpts;
+  document.getElementById("famousPeopleList").innerHTML = (taxonomy.famousPeople || []).map(fp => `<option value="${fp.name}">`).join("");
+
+  updateEditorDatalists();
+  renderTaxonomyManagement();
+  onWizardSubjectChange();
+}
+
+function onWizardSubjectChange() {
+  const subj = document.getElementById("raceSubjectSel").value;
+  const isMult = subj === "Szorzótábla";
+  document.getElementById("raceMultBox").style.display = isMult ? "grid" : "none";
+  document.getElementById("wizTopicRow").style.display = isMult ? "none" : "grid";
+  document.getElementById("wizStep3").style.display = isMult ? "none" : "flex";
+  document.getElementById("wizTypesCheckboxes").style.display = isMult ? "none" : "flex";
+  document.getElementById("wizStep5").style.display = isMult ? "none" : "flex";
+
+  if (!isMult) {
+    const taxObj = (taxonomy.subjects || []).find(s => s.name === subj);
+    const subQs = bankList.filter(q => q.subject === subj);
+    const mainCats = [...new Set([...(taxObj && taxObj.mainCats ? Object.keys(taxObj.mainCats) : []), ...subQs.map(q => q.mainCat).filter(Boolean)])];
+    document.getElementById("raceMainCatSel").innerHTML = `<option value="ALL">Minden főkategória</option>` + mainCats.map(c => `<option value="${c}">${c}</option>`).join("");
+    onWizardMainCatChange();
+  } else {
+    document.getElementById("raceMainCatSel").innerHTML = `<option value="ALL">1–12 szorzótábla</option>`;
+    document.getElementById("wizMatchCountLbl").textContent = "Találat: ∞ generált feladat";
+  }
+}
+
+function onWizardMainCatChange() {
+  const subj = document.getElementById("raceSubjectSel").value;
+  const mc = document.getElementById("raceMainCatSel").value;
+  const taxObj = (taxonomy.subjects || []).find(s => s.name === subj);
+  let taxTopics = [];
+  if (taxObj && taxObj.mainCats) {
+    if (mc === "ALL") Object.values(taxObj.mainCats).forEach(arr => taxTopics.push(...(arr || [])));
+    else taxTopics = taxObj.mainCats[mc] || [];
+  }
+  const bankTopics = bankList.filter(q => q.subject === subj && (mc === "ALL" || q.mainCat === mc)).map(q => q.topic).filter(Boolean);
+  const topics = [...new Set([...taxTopics, ...bankTopics])];
+  const labelAll = mc === "ALL" ? `Minden altéma (${subj})` : `Minden altéma (${mc})`;
+  document.getElementById("raceTopicSel").innerHTML = `<option value="ALL">${labelAll}</option>` + topics.map(t => `<option value="${t}">${t}</option>`).join("");
+  updateWizardPreviewCount();
+}
+
+function quickCreateWizardTopic() {
+  const subj = document.getElementById("raceSubjectSel").value;
+  const mc = document.getElementById("raceMainCatSel").value === "ALL" ? "Általános" : document.getElementById("raceMainCatSel").value;
+  const newT = document.getElementById("wizNewTopicInput").value.trim();
+  if (!newT || subj === "Szorzótábla") return;
+  let sObj = (taxonomy.subjects || []).find(s => s.name === subj);
+  if (!sObj) {
+    sObj = { name: subj, icon: "📚", mainCats: {} };
+    taxonomy.subjects.push(sObj);
+  }
+  if (!sObj.mainCats) sObj.mainCats = {};
+  if (!sObj.mainCats[mc]) sObj.mainCats[mc] = [];
+  if (!sObj.mainCats[mc].includes(newT)) sObj.mainCats[mc].push(newT);
+  db.ref("therace/taxonomy").set(taxonomy);
+  document.getElementById("wizNewTopicInput").value = "";
+  alert(`Új téma létrehozva: ${subj} → ${mc} → ${newT}`);
+}
+
+function onWizardCompLangChange() {
+  const cLang = document.getElementById("wizCompLangSel").value;
+  if (cLang !== "ALL") {
+    document.getElementById("edCompLang").value = cLang;
+    document.getElementById("bankFilterCompLang").value = cLang;
+    renderBankList();
+  }
+  updateWizardPreviewCount();
+}
+
+function onEditorCompLangChange() {
+  // Keep editor ready for the selected instruction language
+}
+
+function getFilteredWizardPool() {
+  const cLang = document.getElementById("wizCompLangSel").value;
+  const strictLang = document.getElementById("wizStrictCompLang").checked;
+  const subj = document.getElementById("raceSubjectSel").value;
+  const mc = document.getElementById("raceMainCatSel").value;
+  const topic = document.getElementById("raceTopicSel").value;
+  const grade = document.getElementById("raceGradeSel").value;
+  const prof = document.getElementById("raceProfSel").value;
+  const tagQ = document.getElementById("raceTagFilter").value.trim().toLowerCase();
+  const checkedTypes = [...document.querySelectorAll("#wizTypesCheckboxes input:checked")].map(c => c.value);
+
+  return bankList.filter(q => {
+    if (strictLang && cLang !== "ALL" && (q.compLang || "HU") !== cLang && q.compLang !== "ALL") return false;
+    if (q.subject !== subj) return false;
+    if (mc !== "ALL" && q.mainCat !== mc) return false;
+    if (topic !== "ALL" && q.topic !== topic) return false;
+    if (grade !== "ALL" && q.grade !== grade) return false;
+    if (prof !== "ALL" && q.profession !== prof) return false;
+    if (tagQ) {
+      const hay = `${(q.tags||[]).join(" ")} ${q.person||""} ${q.text||""}`.toLowerCase();
+      if (!hay.includes(tagQ)) return false;
+    }
+    const catType = q.media ? "media" : (q.image || q.type === "img_options" ? "image" : (q.type === "text_input" || q.type === "img_q_text" || q.type === "estimate" ? "text" : "choice"));
+    return checkedTypes.includes(catType);
+  });
+}
+
+function updateWizardPreviewCount() {
+  const subj = document.getElementById("raceSubjectSel").value;
+  if (subj === "Szorzótábla") return;
+  const matched = getFilteredWizardPool();
+  document.getElementById("wizMatchCountLbl").textContent = `Találat: ${matched.length} kérdés`;
+}
+
+function startLiveRace() {
+  const subj = document.getElementById("raceSubjectSel").value;
+  const count = Number(document.getElementById("raceCountSel").value);
+  let qSet = [];
+
+  if (subj === "Szorzótábla") {
+    const mode = document.getElementById("raceMultMode").value;
+    const maxN = Number(document.getElementById("raceMultMax").value);
+    for (let i = 0; i < count; i++) {
+      const a = Math.floor(Math.random() * maxN) + 1;
+      const b = Math.floor(Math.random() * maxN) + 1;
+      const ans = a * b;
+      const isManual = mode === "manual" || (mode === "hybrid" && i >= Math.floor(count / 2));
+      const opts = new Set([ans]);
+      while (opts.size < 4) {
+        const fake = ans + (Math.floor(Math.random()*5)+1)*(Math.random()<0.5?-1:1);
+        if (fake > 0) opts.add(fake);
+      }
+      const optList = [...opts].sort(() => Math.random()-0.5).map(v => ({ text: String(v), img: "" }));
+      qSet.push({
+        id: "mult_" + i,
+        subject: "Szorzótábla",
+        topic: isManual ? "Kézi beírás" : "Gyorsválasztó",
+        type: isManual ? "mult_manual" : "text_choice",
+        text: "Mennyi a szorzat?",
+        mathBig: `${a} × ${b} = ?`,
+        options: optList,
+        correctIndex: optList.findIndex(o => Number(o.text) === ans),
+        acceptedAnswers: [String(ans)]
+      });
+    }
+  } else {
+    let pool = getFilteredWizardPool();
+    if (pool.length === 0) {
+      const cLang = document.getElementById("wizCompLangSel").value;
+      const strictLang = document.getElementById("wizStrictCompLang").checked;
+      pool = bankList.filter(q => q.subject === subj && (!strictLang || cLang === "ALL" || (q.compLang || "HU") === cLang || q.compLang === "ALL"));
+    }
+    const diff = document.getElementById("raceDiffSel").value;
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    const easyPool = shuffled.filter(q => q.difficulty === "easy");
+    const hardPool = shuffled.filter(q => q.difficulty === "hard");
+    if (diff === "easy") {
+      const maxH = Math.floor(count * 0.10);
+      qSet.push(...easyPool.slice(0, count - maxH), ...hardPool.slice(0, maxH));
+    } else if (diff === "hard") {
+      const maxE = Math.floor(count * 0.20);
+      qSet.push(...hardPool.slice(0, count - maxE), ...easyPool.slice(0, maxE));
+    } else {
+      qSet = shuffled.slice(0, count);
+    }
+    if (qSet.length < count) {
+      const used = new Set(qSet.map(x => x.id));
+      for (const q of shuffled) {
+        if (!used.has(q.id)) { qSet.push(q); if (qSet.length >= count) break; }
+      }
+    }
+    qSet = qSet.slice(0, count).sort(() => Math.random() - 0.5);
+  }
+
+  if (qSet.length === 0) {
+    alert("Nincs elérhető kérdés ehhez a szűrőhöz!");
+    return;
+  }
+
+  const runId = "run_" + Date.now();
+  activeRunId = runId;
+  const rCode = (currentTeacher && currentTeacher.roomCode) ? currentTeacher.roomCode : "KOZPONTI";
+  const payload = {
+    status: "running",
+    runId: runId,
+    roomCode: rCode,
+    teacherName: currentTeacher ? currentTeacher.fullName : "Tanár",
+    title: `${olympiadRound}. futam: ${subj} (${currentTeacher ? currentTeacher.fullName : "Tanár"})`,
+    questions: qSet
+  };
+  db.ref(`therace/rooms/${rCode}/live_state`).set(payload);
+  if (rCode === "KOZPONTI") db.ref("therace/live_state").set(payload);
+}
+
+function stopLiveRace() {
+  const rCode = (currentTeacher && currentTeacher.roomCode) ? currentTeacher.roomCode : "KOZPONTI";
+  db.ref(`therace/rooms/${rCode}/live_state`).set({ status: "idle" });
+  if (rCode === "KOZPONTI") db.ref("therace/live_state").set({ status: "idle" });
+}
+
+function awardOlympiadPoints() {
+  const rows = Object.values(currentLiveScores).sort((a, b) => b.score - a.score);
+  if (!rows.length) { alert("Még nincs pontszám ebben a futamban."); return; }
+  const olyScale = [100, 85, 75, 65, 55, 50, 45, 40, 35, 30];
+  rows.forEach((r, idx) => {
+    const bonus = olyScale[idx] || 20;
+    if (currentPool[r.id]) {
+      db.ref(`therace/pool/${r.id}/olyPoints`).set((currentPool[r.id].olyPoints || 0) + bonus);
+    }
+  });
+  olympiadRound++;
+  document.getElementById("olyRoundTag").textContent = `Forduló: #${olympiadRound}`;
+  stopLiveRace();
+  alert("Olimpiai pontok kiosztva!");
+}
+
+function resetOlympiad() {
+  Object.keys(currentPool).forEach(pid => db.ref(`therace/pool/${pid}/olyPoints`).set(0));
+  olympiadRound = 1;
+  document.getElementById("olyRoundTag").textContent = "Forduló: #1";
+}
+
+// --- CATEGORY, TAG & FAMOUS PEOPLE MANAGEMENT ---
+function addTaxonomySubject() {
+  const name = document.getElementById("newSubjName").value.trim();
+  const icon = document.getElementById("newSubjIcon").value.trim() || "📚";
+  if (!name) return;
+  if (!taxonomy.subjects) taxonomy.subjects = [];
+  if (!taxonomy.subjects.some(s => s.name === name)) {
+    taxonomy.subjects.push({ name, icon, mainCats: { "Általános": [] } });
+    db.ref("therace/taxonomy").set(taxonomy);
+  }
+  document.getElementById("newSubjName").value = "";
+}
+
+function addTaxonomyTopic() {
+  const subj = document.getElementById("taxSubjSel").value;
+  const mc = document.getElementById("taxMainCatInp").value.trim() || "Általános";
+  const st = document.getElementById("taxSubTopicInp").value.trim();
+  const sObj = (taxonomy.subjects || []).find(s => s.name === subj);
+  if (!sObj) return;
+  if (!sObj.mainCats) sObj.mainCats = {};
+  if (!sObj.mainCats[mc]) sObj.mainCats[mc] = [];
+  if (st && !sObj.mainCats[mc].includes(st)) sObj.mainCats[mc].push(st);
+  db.ref("therace/taxonomy").set(taxonomy);
+  document.getElementById("taxSubTopicInp").value = "";
+}
+
+function addTaxonomyLanguage() {
+  const name = document.getElementById("newLangName").value.trim();
+  const code = document.getElementById("newLangCode").value.trim().toUpperCase();
+  const tts = document.getElementById("newLangTts").value.trim() || `${code.toLowerCase()}-${code}`;
+  if (!name || !code) return;
+  if (!taxonomy.languages) taxonomy.languages = [];
+  taxonomy.languages.push({ code, name, tts });
+  const langSubj = (taxonomy.subjects || []).find(s => s.name === "Idegen nyelvek");
+  if (langSubj) {
+    if (!langSubj.mainCats) langSubj.mainCats = {};
+    if (!langSubj.mainCats[name]) langSubj.mainCats[name] = [`${name} alapszókincs`, `${name} nyelvtan`];
+  }
+  db.ref("therace/taxonomy").set(taxonomy);
+  document.getElementById("newLangName").value = "";
+  document.getElementById("newLangCode").value = "";
+  document.getElementById("newLangTts").value = "";
+}
+
+function addProfession() {
+  const p = document.getElementById("newProfInput").value.trim();
+  if (!p) return;
+  if (!taxonomy.professions) taxonomy.professions = [];
+  if (!taxonomy.professions.includes(p)) {
+    taxonomy.professions.push(p);
+    db.ref("therace/taxonomy").set(taxonomy);
+  }
+  document.getElementById("newProfInput").value = "";
+}
+
+function addFamousPerson() {
+  const name = document.getElementById("newPersonName").value.trim();
+  const profession = document.getElementById("newPersonProf").value;
+  if (!name) return;
+  if (!taxonomy.famousPeople) taxonomy.famousPeople = [];
+  taxonomy.famousPeople.push({ name, profession });
+  if (!taxonomy.tags) taxonomy.tags = [];
+  if (!taxonomy.tags.includes(name)) taxonomy.tags.push(name);
+  db.ref("therace/taxonomy").set(taxonomy);
+  document.getElementById("newPersonName").value = "";
+}
+
+function addGlobalTag() {
+  const t = document.getElementById("newTagInput").value.trim();
+  if (!t) return;
+  if (!taxonomy.tags) taxonomy.tags = [];
+  if (!taxonomy.tags.includes(t)) {
+    taxonomy.tags.push(t);
+    db.ref("therace/taxonomy").set(taxonomy);
+  }
+  document.getElementById("newTagInput").value = "";
+}
+
+function renderTaxonomyManagement() {
+  document.getElementById("taxTreeDisplay").innerHTML = (taxonomy.subjects || []).map(s => {
+    const cats = s.mainCats ? Object.entries(s.mainCats).map(([mc, subs]) =>
+      `<div style="margin-left:12px;font-size:0.74rem;color:var(--muted);">▸ <strong style="color:#e2e8f0;">${mc}</strong>: ${(subs||[]).join(", ") || "–"}</div>`
+    ).join("") : "";
+    return `<div class="step-box"><div style="font-weight:700;font-size:0.8rem;">${s.icon || "📚"} ${s.name}</div>${cats}</div>`;
+  }).join("");
+
+  document.getElementById("famousPeopleDisplay").innerHTML = (taxonomy.famousPeople || []).map(fp =>
+    `<span class="tag-pill">🌟 ${fp.name} (${fp.profession})</span>`
+  ).join("");
+
+  document.getElementById("tagsDisplay").innerHTML = (taxonomy.tags || []).map(t =>
+    `<span class="tag-pill">#${t}</span>`
+  ).join("");
+}
+
+// --- QUESTION EDITOR & MEDIA ---
+function updateEditorDatalists() {
+  const subj = document.getElementById("edSubject").value;
+  const mcVal = document.getElementById("edMainCat").value.trim();
+  const taxObj = (taxonomy.subjects || []).find(s => s.name === subj);
+  const subQs = bankList.filter(q => q.subject === subj);
+
+  const mainCats = new Set([
+    ...(taxObj && taxObj.mainCats ? Object.keys(taxObj.mainCats) : []),
+    ...subQs.map(q => q.mainCat).filter(Boolean)
+  ]);
+  document.getElementById("mainCatSuggestions").innerHTML = [...mainCats].map(c => `<option value="${c}">`).join("");
+
+  const topics = new Set();
+  if (taxObj && taxObj.mainCats) {
+    if (mcVal && taxObj.mainCats[mcVal]) {
+      taxObj.mainCats[mcVal].forEach(t => topics.add(t));
+    } else {
+      Object.values(taxObj.mainCats).forEach(arr => (arr || []).forEach(t => topics.add(t)));
+    }
+  }
+  subQs.forEach(q => {
+    if ((!mcVal || q.mainCat === mcVal) && q.topic) topics.add(q.topic);
+  });
+  document.getElementById("topicSuggestions").innerHTML = [...topics].map(t => `<option value="${t}">`).join("");
+}
+
+function onEditorSubjectChange() {
+  const subj = document.getElementById("edSubject").value;
+  document.getElementById("blockLanguage").style.display = (subj === "Idegen nyelvek") ? "flex" : "none";
+  document.getElementById("edMainCat").value = "";
+  document.getElementById("edTopic").value = "";
+  updateEditorDatalists();
+}
+
+function onLangPosChange() {
+  const pos = document.getElementById("langPos").value;
+  document.getElementById("langNounRow").style.display = (pos === "főnév") ? "grid" : "none";
+  document.getElementById("langVerbRow").style.display = (pos === "ige") ? "flex" : "none";
+  document.getElementById("langAdjRow").style.display = (pos === "melléknév") ? "block" : "none";
+}
+
+function onMediaKindChange() {
+  const k = document.getElementById("mediaKind").value;
+  document.getElementById("mediaTtsRow").style.display = (k === "tts") ? "grid" : "none";
+  document.getElementById("mediaYtRow").style.display = (k === "youtube") ? "grid" : "none";
+  document.getElementById("mediaAudioRow").style.display = (k === "audio") ? "block" : "none";
+}
+
+function previewTTS() {
+  const txt = document.getElementById("ttsText").value.trim();
+  const lang = document.getElementById("ttsLang").value;
+  if (!txt || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(txt);
+  u.lang = lang;
+  window.speechSynthesis.speak(u);
+}
+
+function buildQuestionFromLang() {
+  const cLang = document.getElementById("edCompLang").value || "HU";
+  const code = document.getElementById("langCode").value;
+  const langObj = (taxonomy.languages || []).find(l => l.code === code) || { code, name: code, tts: "de-DE" };
+  const pos = document.getElementById("langPos").value;
+  const word = document.getElementById("langWord").value.trim();
+  const meaning = document.getElementById("langMeaning").value.trim();
+  const example = document.getElementById("langExample").value.trim();
+  if (!word || !meaning) { alert("Add meg az idegen szót és a jelentését!"); return; }
+
+  document.getElementById("edMainCat").value = langObj.name;
+  document.getElementById("mediaKind").value = "tts";
+  onMediaKindChange();
+  document.getElementById("ttsLang").value = langObj.tts;
+
+  if (pos === "főnév") {
+    const gen = document.getElementById("langGender").value.trim();
+    const plu = document.getElementById("langPlural").value.trim();
+    document.getElementById("edType").value = "text_input";
+    onEditorTypeChange();
+    document.getElementById("edText").value = cLang === "RO"
+      ? `[${code} – Substantiv] Scrie cu articol cuvântul pentru '${meaning}'!${plu ? " (Plural: " + plu + ")" : ""}`
+      : `[${code} – Főnév] Írd le névelővel a '${meaning}' szót!${plu ? " (Többes: " + plu + ")" : ""}`;
+    document.getElementById("edAccepted").value = gen ? `${gen} ${word}, ${word}` : word;
+    document.getElementById("ttsText").value = gen ? `${gen} ${word}` : word;
+  } else if (pos === "ige") {
+    const p2 = document.getElementById("langPast2").value.trim();
+    document.getElementById("edType").value = "text_input";
+    onEditorTypeChange();
+    if (cLang === "RO") {
+      document.getElementById("edText").value = p2
+        ? `[${code} – Verb] Care este participiul trecut pentru '${word}' (${meaning})?`
+        : `[${code} – Verb] Cum se spune în limba străină: '${meaning}'?`;
+    } else {
+      document.getElementById("edText").value = p2
+        ? `[${code} – Ige] Mi a '${word}' (${meaning}) ige befejezett múlt alakja?`
+        : `[${code} – Ige] Hogy mondjuk idegen nyelven: '${meaning}'?`;
+    }
+    document.getElementById("edAccepted").value = p2 || word;
+    document.getElementById("ttsText").value = p2 ? `${word}, ${p2}` : (example || word);
+  } else {
+    document.getElementById("edType").value = "text_input";
+    onEditorTypeChange();
+    document.getElementById("edText").value = cLang === "RO"
+      ? `[${code} – ${pos}] Ce înseamnă în română: '${word}'?`
+      : `[${code} – ${pos}] Mit jelent: '${word}'?`;
+    document.getElementById("edAccepted").value = meaning;
+    document.getElementById("ttsText").value = example || word;
+  }
+  checkDuplicates();
+}
+
+function onEditorTypeChange() {
+  const t = document.getElementById("edType").value;
+  const isChoice = (t === "text_choice" || t === "img_q_choice" || t === "img_options");
+  const isImgOpt = (t === "img_options");
+  document.getElementById("edChoiceInputs").style.display = isChoice ? "flex" : "none";
+  document.getElementById("edTextAnsInputs").style.display = isChoice ? "none" : "flex";
+  document.getElementById("edTargetNum").style.display = (t === "estimate") ? "block" : "none";
+  for (let i = 0; i < 4; i++) document.getElementById(`opt${i}Img`).style.display = isImgOpt ? "block" : "none";
+}
+
+async function searchWikimedia() {
+  const q = document.getElementById("wikiQuery").value.trim();
+  if (!q) return;
+  const box = document.getElementById("wikiResults");
+  box.innerHTML = `<div style="font-size:0.7rem;color:var(--muted);grid-column:span 4;">Keresés...</div>`;
+  try {
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const pages = data.query && data.query.pages ? Object.values(data.query.pages) : [];
+    box.innerHTML = pages.length ? pages.map(p => {
+      const thumb = p.imageinfo && p.imageinfo[0] ? (p.imageinfo[0].thumburl || p.imageinfo[0].url) : "";
+      return thumb ? `<img src="${thumb}" class="wiki-thumb" onclick="pickWikiImage('${thumb}')">` : "";
+    }).join("") : `<div style="font-size:0.7rem;color:var(--muted);grid-column:span 4;">Nincs találat.</div>`;
+  } catch(e) {}
+}
+
+function pickWikiImage(url) {
+  document.getElementById("edImage").value = url;
+  if (document.getElementById("edType").value === "text_choice") {
+    document.getElementById("edType").value = "img_q_choice";
+    onEditorTypeChange();
+  }
+  checkDuplicates();
+}
+
+function checkDuplicates() {
+  const txt = document.getElementById("edText").value.trim().toLowerCase();
+  const img = document.getElementById("edImage").value.trim();
+  const warn = document.getElementById("dupWarn");
+  if (txt.length < 4 && !img) { warn.style.display = "none"; return; }
+  const keywords = txt.split(/\s+/).filter(w => w.length >= 4);
+  const found = bankList.some(q => (img && q.image === img) || keywords.some(kw => (q.text || "").toLowerCase().includes(kw)));
+  warn.style.display = found ? "block" : "none";
+}
+
+function collectMediaPayload() {
+  const kind = document.getElementById("mediaKind").value;
+  if (kind === "tts") {
+    const text = document.getElementById("ttsText").value.trim();
+    return text ? { kind: "tts", lang: document.getElementById("ttsLang").value, text } : null;
+  }
+  if (kind === "youtube") {
+    const url = document.getElementById("ytUrl").value.trim();
+    return url ? { kind: "youtube", url, start: Number(document.getElementById("ytStart").value)||0, end: Number(document.getElementById("ytEnd").value)||0 } : null;
+  }
+  if (kind === "audio") {
+    const url = document.getElementById("audioUrl").value.trim();
+    return url ? { kind: "audio", url } : null;
+  }
+  return null;
+}
+
+function saveQuestion() {
+  const compLang = document.getElementById("edCompLang").value || "HU";
+  const subject = document.getElementById("edSubject").value;
+  const mainCat = document.getElementById("edMainCat").value.trim() || "Általános";
+  const topic = document.getElementById("edTopic").value.trim() || "Vegyes";
+  const grade = document.getElementById("edGrade").value;
+  const difficulty = document.getElementById("edDifficulty").value;
+  const type = document.getElementById("edType").value;
+  const text = document.getElementById("edText").value.trim();
+  const image = document.getElementById("edImage").value.trim();
+  const media = collectMediaPayload();
+  const person = document.getElementById("edPerson").value.trim();
+  const profession = document.getElementById("edProfession").value;
+  const tags = document.getElementById("edTags").value.split(",").map(s => s.trim()).filter(Boolean);
+  if (person && !tags.includes(person)) tags.push(person);
+
+  if (!text) { alert("Írd be a kérdés szövegét!"); return; }
+
+  const options = [];
+  let acceptedAnswers = [];
+  if (type === "text_choice" || type === "img_q_choice" || type === "img_options") {
+    for (let i = 0; i < 4; i++) {
+      const oTxt = document.getElementById(`opt${i}`).value.trim();
+      const oImg = document.getElementById(`opt${i}Img`).value.trim();
+      if (oTxt || oImg) options.push({ text: oTxt, img: oImg });
+    }
+    if (options.length < 2) { alert("Legalább 2 válaszlehetőség kell!"); return; }
+    acceptedAnswers = [options[0].text];
+  } else {
+    const rawAcc = document.getElementById("edAccepted").value.trim();
+    if (!rawAcc) { alert("Add meg az elfogadott választ!"); return; }
+    acceptedAnswers = rawAcc.split(",").map(s => s.trim()).filter(Boolean);
+  }
+
+  const qObj = {
+    id: "q_" + Date.now(),
+    author: currentTeacher ? currentTeacher.fullName : "Tanár",
+    compLang, subject, mainCat, topic, grade, difficulty, type, text, image, media,
+    person, profession, tags,
+    options, correctIndex: 0, acceptedAnswers,
+    targetNumber: type === "estimate" ? parseFloat(document.getElementById("edTargetNum").value) : null
+  };
+
+  const safeSubjKey = subject.replace(/[.#$\[\]\/]/g, "_");
+  db.ref(`therace/question_bank/${safeSubjKey}/${qObj.id}`).set(qObj);
+
+  document.getElementById("edText").value = "";
+  document.getElementById("edImage").value = "";
+  document.getElementById("edAccepted").value = "";
+  document.getElementById("ttsText").value = "";
+  for (let i = 0; i < 4; i++) { document.getElementById(`opt${i}`).value = ""; document.getElementById(`opt${i}Img`).value = ""; }
+}
+
+function renderBankList() {
+  const langFilter = document.getElementById("bankFilterCompLang").value;
+  const subjFilter = document.getElementById("bankFilterSubj").value;
+  const search = document.getElementById("bankSearchInput").value.trim().toLowerCase();
+  let filtered = bankList;
+  if (langFilter === "ALL_UNIV") filtered = filtered.filter(q => q.compLang === "ALL");
+  else if (langFilter !== "ALL") filtered = filtered.filter(q => (q.compLang || "HU") === langFilter);
+  if (subjFilter !== "ALL") filtered = filtered.filter(q => q.subject === subjFilter);
+  if (search) {
+    filtered = filtered.filter(q =>
+      `${q.text} ${q.mainCat||""} ${q.topic||""} ${(q.tags||[]).join(" ")} ${q.person||""}`.toLowerCase().includes(search)
+    );
+  }
+  document.getElementById("bankListContainer").innerHTML = filtered.map(q => `
+    <div class="q-item-row">
+      <div style="flex:1;">
+        <div style="font-size:0.68rem;color:var(--muted);">
+          <strong style="color:var(--accent2);">[${q.compLang || "HU"}]</strong> ${q.subject} → ${q.mainCat || "Ált."} → ${q.topic} • ${q.grade} •
+          <span class="${q.difficulty==='easy'?'badge-easy':'badge-hard'}">${q.difficulty==='easy'?'Alap':'Haladó'}</span>
+        </div>
+        <div style="font-weight:700;">${q.text}</div>
+        <div>${(q.tags||[]).map(t => `<span class="tag-pill">#${t}</span>`).join("")}</div>
+      </div>
+      <button class="btn btn-red btn-sm" onclick="deleteQuestion('${q.subject}','${q.id}')">✕</button>
+    </div>
+  `).join("");
+}
+
+function deleteQuestion(subj, qid) {
+  const safeSubjKey = subj.replace(/[.#$\[\]\/]/g, "_");
+  db.ref(`therace/question_bank/${safeSubjKey}/${qid}`).remove();
+}
+
+function seedDefaultData() {
+  db.ref("therace/taxonomy").set(DEFAULT_TAXONOMY);
+  DEFAULT_QUESTIONS.forEach(q => {
+    const safeSubjKey = q.subject.replace(/[.#$\[\]\/]/g, "_");
+    db.ref(`therace/question_bank/${safeSubjKey}/${q.id}`).set(q);
+  });
+  alert("Alap kérdésbank, kategóriák, híres emberek és címkék feltöltve!");
+}
+
+function exportBankJSON() {
+  const blob = new Blob([JSON.stringify({ taxonomy, questions: bankList }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "therace_full_backup.json";
+  a.click();
+}
+
+// --- DUOLINGO REPORTS & STUDENT Q&A ---
+function listenReportsAndInbox() {
+  db.ref("therace/reports").on("value", snap => {
+    const reps = [];
+    snap.forEach(c => reps.push({ key: c.key, ...c.val() }));
+    document.getElementById("repCountBadge").textContent = reps.length;
+    document.getElementById("reportsListBox").innerHTML = reps.length ? reps.reverse().map(r => `
+      <div class="step-box" style="border-color:var(--accent2);">
+        <div style="display:flex;justify-content:space-between;font-size:0.72rem;">
+          <strong style="color:var(--accent2);">🚩 ${r.reporter} • ${r.subject}</strong>
+          <button class="btn btn-red btn-sm" onclick="deleteReport('${r.key}')">Töröl</button>
+        </div>
+        <div style="font-size:0.76rem;font-weight:700;">"${r.qText}"</div>
+        <div style="font-size:0.73rem;color:#fca5a5;">Ok: ${r.reason} ${r.note ? '(' + r.note + ')' : ''}</div>
+        ${r.userAnswer && r.qId ? `<button class="btn btn-green btn-sm" onclick="acceptReportedAnswer('${r.subject}','${r.qId}','${r.userAnswer.replace(/'/g, "")}','${r.key}')">+ "${r.userAnswer}" elfogadása helyes válaszként</button>` : ""}
+      </div>
+    `).join("") : `<div style="font-size:0.75rem;color:var(--muted);">Nincs függőben lévő hibajelentés.</div>`;
+  });
+
+  db.ref("therace/teacher_inbox").on("value", snap => {
+    const msgs = [];
+    snap.forEach(c => msgs.push({ key: c.key, ...c.val() }));
+    document.getElementById("teacherInboxBox").innerHTML = msgs.length ? msgs.reverse().map(m => `
+      <div class="step-box">
+        <div style="font-size:0.72rem;color:var(--accent);"><strong>${m.fromName}:</strong> ${m.text}</div>
+        <div style="display:flex;gap:4px;">
+          <input type="text" id="repInp_${m.key}" value="${m.reply || ''}" placeholder="Tanári válasz írása...">
+          <button class="btn btn-sm btn-green" onclick="replyToStudent('${m.key}')">Válasz</button>
+        </div>
+      </div>
+    `).join("") : `<div style="font-size:0.75rem;color:var(--muted);">Nincs bejövő diák kérdés.</div>`;
+  });
+}
+
+function acceptReportedAnswer(subj, qId, newAns, repKey) {
+  const q = bankList.find(x => x.id === qId);
+  if (!q) { alert("A kérdés nem található a bankban."); return; }
+  const acc = q.acceptedAnswers || [];
+  if (!acc.includes(newAns)) acc.push(newAns);
+  const safeSubjKey = subj.replace(/[.#$\[\]\/]/g, "_");
+  db.ref(`therace/question_bank/${safeSubjKey}/${qId}/acceptedAnswers`).set(acc);
+  db.ref(`therace/reports/${repKey}`).remove();
+  alert(`Hozzáadva az elfogadott válaszokhoz: ${newAns}`);
+}
+
+function deleteReport(key) { db.ref(`therace/reports/${key}`).remove(); }
+function replyToStudent(key) {
+  const val = document.getElementById(`repInp_${key}`).value.trim();
+  db.ref(`therace/teacher_inbox/${key}/reply`).set(val);
+  alert("Válasz elküldve a diáknak!");
+}
+
+// --- TEACHER FEEDBACK EMAIL GENERATOR ---
+function onSelectFeedbackStudent() {
+  const pid = document.getElementById("fbStudentSel").value;
+  const p = currentPool[pid];
+  if (!p) return;
+  document.getElementById("fbEmailTo").value = p.email || "";
+  document.getElementById("fbRaceTitle").value = p.lastSubject || `${olympiadRound}. Tanulmányi Verseny`;
+  document.getElementById("fbResultStr").value = `${p.lastScore || 0} pont (${p.lastPercent || 0}%)`;
+  const pct = Number(p.lastPercent) || 0;
+  document.getElementById("fbTierSel").value = pct >= 80 ? "excellent" : (pct >= 50 ? "good" : "encourage");
+  
+
+// --- MULTI-TEACHER ACCOUNT, BILLING & LICENSING ---
+function renderAccountView() {
+  if (!currentTeacher) return;
+  const isPro = currentTeacher.plan === "pro" || currentTeacher.plan === "master";
+  document.getElementById("myTeacherProfileBox").innerHTML = `
+    <div style="font-size:0.84rem;font-weight:700;color:#fff;">${currentTeacher.fullName} <span style="color:var(--accent2);">(@${currentTeacher.username})</span></div>
+    <div style="font-size:0.75rem;color:var(--muted);">Iskola: ${currentTeacher.school || "–"} • E-mail: ${currentTeacher.email || "–"}</div>
+    <div style="font-size:0.8rem;margin-top:4px;">Saját diák teremkód: <strong style="color:var(--accent);background:#1e293b;padding:2px 8px;border-radius:6px;">${currentTeacher.roomCode}</strong></div>
+    <div style="font-size:0.78rem;">Csomag állapota: <strong style="color:${isPro ? 'var(--green)' : 'var(--accent2)'};">${currentTeacher.plan === 'master' ? '👑 Főadminisztrátor' : (isPro ? '⭐ PRO Aktív Licenc' : '🆓 Próba / Alap fiók')}</strong></div>
+  `;
+
+  document.getElementById("masterAdminCol").style.display = (currentTeacher.plan === "master") ? "flex" : "none";
+
+  db.ref("therace/billing_config").on("value", snap => {
+    const cfg = snap.val();
+    if (cfg) billingConfig = { ...billingConfig, ...cfg };
+    const a = document.getElementById("paymentLinkAnchor");
+    if (billingConfig.payUrl) {
+      a.href = billingConfig.payUrl;
+      a.textContent = `💳 Licenc kiváltása (${billingConfig.priceLabel || "Online fizetés"})`;
+      a.style.display = "block";
+    } else {
+      a.style.display = "none";
+    }
+    document.getElementById("billingInstructionsText").textContent =
+      `Díjszabás: ${billingConfig.priceLabel || "–"} • ${billingConfig.payNote || ""}`;
+    if (currentTeacher.plan === "master") {
+      document.getElementById("cfgPayUrl").value = billingConfig.payUrl || "";
+      document.getElementById("cfgPriceLabel").value = billingConfig.priceLabel || "";
+      document.getElementById("cfgPayNote").value = billingConfig.payNote || "";
+    }
+  });
+
+  if (currentTeacher.plan === "master") {
+    db.ref("therace/teachers").on("value", snap => {
+      const list = Object.values(snap.val() || {});
+      document.getElementById("teachersCountBadge").textContent = list.length;
+      document.getElementById("registeredTeachersList").innerHTML = list.map(t => `
+        <div class="q-item-row">
+          <div>
+            <strong>${t.fullName}</strong> (@${t.username}) • <span style="color:var(--accent);">${t.roomCode}</span>
+            <div style="font-size:0.68rem;color:var(--muted);">${t.school || ""} • ${t.email || ""} • <strong style="color:${t.plan==='pro'?'var(--green)':'var(--accent2)'};">${t.plan.toUpperCase()}</strong></div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-sm btn-green" onclick="setTeacherPlan('${t.username}','pro')">⭐ Pro</button>
+            <button class="btn btn-sm btn-red" onclick="toggleSuspendTeacher('${t.username}', ${!t.suspended})">${t.suspended ? 'Felold' : 'Tilt'}</button>
+          </div>
+        </div>
+      `).join("");
+    });
+
+    db.ref("therace/licenses").on("value", snap => {
+      const keys = Object.entries(snap.val() || {});
+      document.getElementById("licenseKeysList").innerHTML = keys.reverse().map(([code, info]) => `
+        <div style="font-size:0.72rem;background:#1e293b;padding:3px 6px;border-radius:5px;display:flex;justify-content:space-between;">
+          <code>${code}</code>
+          <span>${info.note || ""} ${info.usedBy ? '✅ (' + info.usedBy + ')' : '🟡 Szabad'}</span>
+        </div>
+      `).join("");
+    });
+  }
+}
+
+function saveBillingConfig() {
+  db.ref("therace/billing_config").set({
+    payUrl: document.getElementById("cfgPayUrl").value.trim(),
+    priceLabel: document.getElementById("cfgPriceLabel").value.trim(),
+    payNote: document.getElementById("cfgPayNote").value.trim()
+  });
+  alert("Fizetési és díjszabási beállítások elmentve!");
+}
+
+function generateNewLicenseKey() {
+  const note = document.getElementById("genLicenseNote").value.trim();
+  const rnd = Math.random().toString(36).substring(2, 6).toUpperCase() + "-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+  const code = `TR-PRO-${rnd}`;
+  db.ref("therace/licenses/" + code).set({ code, note, createdAt: Date.now(), usedBy: "" });
+  document.getElementById("genLicenseNote").value = "";
+}
+
+async function redeemLicenseCode() {
+  if (!currentTeacher) return;
+  const code = document.getElementById("activateKeyInput").value.trim().toUpperCase();
+  if (!code) return;
+  const snap = await db.ref("therace/licenses/" + code).once("value");
+  const lic = snap.val();
+  if (!lic || lic.usedBy) {
+    alert("Érvénytelen vagy már felhasznált aktiváló kód!");
+    return;
+  }
+  await db.ref("therace/licenses/" + code).update({ usedBy: currentTeacher.username, usedAt: Date.now() });
+  if (currentTeacher.username !== "admin") {
+    await db.ref("therace/teachers/" + currentTeacher.username + "/plan").set("pro");
+  }
+  currentTeacher.plan = "pro";
+  localStorage.setItem("therace_teacher", JSON.stringify(currentTeacher));
+  document.getElementById("activateKeyInput").value = "";
+  alert("Gratulálok! A Tanári PRO licenc sikeresen aktiválva!");
+  enterTeacherWorkspace(currentTeacher);
+}
+
+function setTeacherPlan(uname, plan) {
+  db.ref(`therace/teachers/${uname}/plan`).set(plan);
+}
+function toggleSuspendTeacher(uname, state) {
+  db.ref(`therace/teachers/${uname}/suspended`).set(state);
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  const savedT = localStorage.getItem("therace_teacher");
+  if (savedT) {
+    try {
+      const parsed = JSON.parse(savedT);
+      if (parsed && parsed.username) enterTeacherWorkspace(parsed);
+    } catch(e) {}
+  }
+});
+
+updateFeedbackPreview();
+}
+
+function updateFeedbackPreview() {
+  const pid = document.getElementById("fbStudentSel").value;
+  const name = (pid && currentPool[pid]) ? currentPool[pid].name : "Kedves Versenyző";
+  const race = document.getElementById("fbRaceTitle").value.trim() || "mai";
+  const res = document.getElementById("fbResultStr").value.trim() || "–";
+  const tier = document.getElementById("fbTierSel").value;
+  const custom = document.getElementById("fbCustomNote").value.trim();
+
+  const tierTexts = {
+    excellent: "Gratulálok! Kiváló teljesítményt nyújtottál!",
+    good: "Ügyes vagy! Szép eredményt értél el!",
+    encourage: "Ne csüggedj, gyere még gyakorolni, legközelebb még jobban fog menni!"
+  };
+
+  const body = `Kedves ${name}!\n\nA mai (${race}) versenyen ezt az eredményt érted el: ${res}.\n${tierTexts[tier]}${custom ? "\n\nTanári megjegyzés: " + custom : ""}\n\nÜdvözlettel,\nA versenybíró / tanárod`;
+  document.getElementById("fbEmailPreview").textContent = body;
+}
+
+function sendFeedbackMailto() {
+  const to = document.getElementById("fbEmailTo").value.trim();
+  if (!to) { alert("Add meg a diák e-mail címét!"); return; }
+  const subject = encodeURIComponent("The Race – Mai versenyeredményed és értékelésed");
+  const body = encodeURIComponent(document.getElementById("fbEmailPreview").textContent);
+  window.open(`mailto:${to}?subject=${subject}&body=${body}`, "_blank");
+}
+
+function copyFeedbackText() {
+  navigator.clipboard.writeText(document.getElementById("fbEmailPreview").textContent);
+  alert("Az értékelő szöveg a vágólapra másolva!");
+}
+
+
+// --- AUTOMATIC BATCH TRANSLATOR & CLONER ---
+let transCandidates = [];
+let translatedDrafts = [];
+
+function refreshTransSourceList() {
+  const srcLang = document.getElementById("trSrcLang").value;
+  const subjFilter = document.getElementById("trSubjFilter");
+  const prevSubj = subjFilter.value;
+  const subjNames = [...new Set([...(taxonomy.subjects || []).map(s => s.name), ...bankList.map(q => q.subject)])];
+  subjFilter.innerHTML = `<option value="ALL">Minden tantárgy</option>` + subjNames.map(s => `<option value="${s}">${s}</option>`).join("");
+  if (prevSubj && [...subjFilter.options].some(o => o.value === prevSubj)) subjFilter.value = prevSubj;
+
+  const sVal = subjFilter.value;
+  const tQuery = document.getElementById("trTopicFilter").value.trim().toLowerCase();
+
+  transCandidates = bankList.filter(q => {
+    if ((q.compLang || "HU") !== srcLang) return false;
+    if (sVal !== "ALL" && q.subject !== sVal) return false;
+    if (tQuery) {
+      const hay = `${q.topic||""} ${q.mainCat||""} ${q.text||""} ${(q.tags||[]).join(" ")}`.toLowerCase();
+      if (!hay.includes(tQuery)) return false;
+    }
+    return true;
+  });
+
+  translatedDrafts = [];
+  document.getElementById("btnSaveTranslated").style.display = "none";
+  document.getElementById("trStatusMsg").textContent = `${transCandidates.length} forráskérdés kiválasztva (${srcLang}).`;
+
+  document.getElementById("transPreviewList").innerHTML = transCandidates.map((q, idx) => `
+    <div class="step-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.76rem;font-weight:700;cursor:pointer;">
+          <input type="checkbox" class="tr-chk" data-idx="${idx}" checked style="width:auto;">
+          <span>[${q.compLang || "HU"}] ${q.subject} → ${q.topic}</span>
+        </label>
+        <span style="font-size:0.7rem;color:var(--muted);">${q.type}</span>
+      </div>
+      <div style="font-size:0.8rem;color:#e2e8f0;">${q.text}</div>
+      <div style="font-size:0.72rem;color:var(--accent);">Válaszok: ${(q.options && q.options.length) ? q.options.map(o => o.text).join(" | ") : (q.acceptedAnswers || []).join(", ")}</div>
+    </div>
+  `).join("") || `<div style="font-size:0.78rem;color:var(--muted);">Nincs a szűrőnek megfelelő forráskérdés.</div>`;
+}
+
+async function autoTranslateText(text, sl, tl) {
+  if (!text || !text.trim()) return "";
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl.toLowerCase()}&tl=${tl.toLowerCase()}&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (Array.isArray(data) && Array.isArray(data[0])) {
+      return data[0].map(seg => seg[0]).join("");
+    }
+  } catch (e) {
+    try {
+      const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${sl.toLowerCase()}|${tl.toLowerCase()}`;
+      const r2 = await fetch(mmUrl);
+      const d2 = await r2.json();
+      if (d2 && d2.responseData && d2.responseData.translatedText) return d2.responseData.translatedText;
+    } catch (e2) {}
+  }
+  return text;
+}
+
+async function runBatchTranslation() {
+  const srcLang = document.getElementById("trSrcLang").value;
+  const dstLang = document.getElementById("trDstLang").value;
+  if (srcLang === dstLang) { alert("A forrás- és célnyelv ugyanaz!"); return; }
+
+  const checkedIdxs = [...document.querySelectorAll(".tr-chk:checked")].map(el => Number(el.dataset.idx));
+  if (!checkedIdxs.length) { alert("Jelölj ki legalább egy kérdést!"); return; }
+
+  const statusEl = document.getElementById("trStatusMsg");
+  translatedDrafts = [];
+
+  for (let i = 0; i < checkedIdxs.length; i++) {
+    const orig = transCandidates[checkedIdxs[i]];
+    statusEl.textContent = `⏳ Fordítás folyamatban: ${i + 1} / ${checkedIdxs.length}...`;
+
+    const trText = await autoTranslateText(orig.text, srcLang, dstLang);
+    const trOptions = [];
+    if (orig.options && orig.options.length) {
+      for (const opt of orig.options) {
+        const tOpt = opt.text ? await autoTranslateText(opt.text, srcLang, dstLang) : "";
+        trOptions.push({ text: tOpt, img: opt.img || "" });
+      }
+    }
+    const trAccepted = [];
+    if (orig.acceptedAnswers && orig.acceptedAnswers.length) {
+      for (const acc of orig.acceptedAnswers) {
+        const tAcc = await autoTranslateText(acc, srcLang, dstLang);
+        trAccepted.push(tAcc);
+        if (tAcc !== acc) trAccepted.push(acc);
+      }
+    }
+
+    translatedDrafts.push({
+      ...JSON.parse(JSON.stringify(orig)),
+      id: "q_" + Date.now() + "_" + i,
+      compLang: dstLang,
+      text: trText,
+      options: trOptions,
+      acceptedAnswers: [...new Set(trAccepted)]
+    });
+  }
+
+  statusEl.textContent = `✅ ${translatedDrafts.length} kérdés lefordítva (${srcLang} → ${dstLang})! Ellenőrizd és mentsd el:`;
+  document.getElementById("btnSaveTranslated").style.display = "inline-block";
+
+  document.getElementById("transPreviewList").innerHTML = translatedDrafts.map((d, idx) => `
+    <div class="step-box" style="border-color:var(--green);">
+      <div style="font-size:0.72rem;color:var(--green);font-weight:700;">[${dstLang}] ${d.subject} → ${d.topic}</div>
+      <input type="text" value="${d.text.replace(/"/g, '&quot;')}" onchange="translatedDrafts[${idx}].text = this.value" style="font-weight:700;">
+      ${d.options && d.options.length ? `
+        <div class="form-2col">
+          ${d.options.map((o, oi) => `<input type="text" value="${(o.text||'').replace(/"/g, '&quot;')}" onchange="translatedDrafts[${idx}].options[${oi}].text = this.value; if(${oi}===0) translatedDrafts[${idx}].acceptedAnswers[0]=this.value;">`).join("")}
+        </div>
+      ` : `
+        <input type="text" value="${(d.acceptedAnswers||[]).join(', ').replace(/"/g, '&quot;')}" onchange="translatedDrafts[${idx}].acceptedAnswers = this.value.split(',').map(s=>s.trim()).filter(Boolean)">
+      `}
+    </div>
+  `).join("");
+}
+
+function saveAllTranslatedQuestions() {
+  if (!translatedDrafts.length) return;
+  translatedDrafts.forEach(qObj => {
+    const safeSubjKey = qObj.subject.replace(/[.#$\[\]\/]/g, "_");
+    db.ref(`therace/question_bank/${safeSubjKey}/${qObj.id}`).set(qObj);
+  });
+  alert(`${translatedDrafts.length} lefordított kérdés elmentve a központi kérdésbankba!`);
+  translatedDrafts = [];
+  document.getElementById("btnSaveTranslated").style.display = "none";
+  refreshTransSourceList();
+}
+
+
+// --- MULTI-TEACHER ACCOUNT, BILLING & LICENSING ---
+function renderAccountView() {
+  if (!currentTeacher) return;
+  const isPro = currentTeacher.plan === "pro" || currentTeacher.plan === "master";
+  document.getElementById("myTeacherProfileBox").innerHTML = `
+    <div style="font-size:0.84rem;font-weight:700;color:#fff;">${currentTeacher.fullName} <span style="color:var(--accent2);">(@${currentTeacher.username})</span></div>
+    <div style="font-size:0.75rem;color:var(--muted);">Iskola: ${currentTeacher.school || "–"} • E-mail: ${currentTeacher.email || "–"}</div>
+    <div style="font-size:0.8rem;margin-top:4px;">Saját diák teremkód: <strong style="color:var(--accent);background:#1e293b;padding:2px 8px;border-radius:6px;">${currentTeacher.roomCode}</strong></div>
+    <div style="font-size:0.78rem;">Csomag állapota: <strong style="color:${isPro ? 'var(--green)' : 'var(--accent2)'};">${currentTeacher.plan === 'master' ? '👑 Főadminisztrátor' : (isPro ? '⭐ PRO Aktív Licenc' : '🆓 Próba / Alap fiók')}</strong></div>
+  `;
+
+  document.getElementById("masterAdminCol").style.display = (currentTeacher.plan === "master") ? "flex" : "none";
+
+  db.ref("therace/billing_config").on("value", snap => {
+    const cfg = snap.val();
+    if (cfg) billingConfig = { ...billingConfig, ...cfg };
+    const a = document.getElementById("paymentLinkAnchor");
+    if (billingConfig.payUrl) {
+      a.href = billingConfig.payUrl;
+      a.textContent = `💳 Licenc kiváltása (${billingConfig.priceLabel || "Online fizetés"})`;
+      a.style.display = "block";
+    } else {
+      a.style.display = "none";
+    }
+    document.getElementById("billingInstructionsText").textContent =
+      `Díjszabás: ${billingConfig.priceLabel || "–"} • ${billingConfig.payNote || ""}`;
+    if (currentTeacher.plan === "master") {
+      document.getElementById("cfgPayUrl").value = billingConfig.payUrl || "";
+      document.getElementById("cfgPriceLabel").value = billingConfig.priceLabel || "";
+      document.getElementById("cfgPayNote").value = billingConfig.payNote || "";
+    }
+  });
+
+  if (currentTeacher.plan === "master") {
+    db.ref("therace/teachers").on("value", snap => {
+      const list = Object.values(snap.val() || {});
+      document.getElementById("teachersCountBadge").textContent = list.length;
+      document.getElementById("registeredTeachersList").innerHTML = list.map(t => `
+        <div class="q-item-row">
+          <div>
+            <strong>${t.fullName}</strong> (@${t.username}) • <span style="color:var(--accent);">${t.roomCode}</span>
+            <div style="font-size:0.68rem;color:var(--muted);">${t.school || ""} • ${t.email || ""} • <strong style="color:${t.plan==='pro'?'var(--green)':'var(--accent2)'};">${t.plan.toUpperCase()}</strong></div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-sm btn-green" onclick="setTeacherPlan('${t.username}','pro')">⭐ Pro</button>
+            <button class="btn btn-sm btn-red" onclick="toggleSuspendTeacher('${t.username}', ${!t.suspended})">${t.suspended ? 'Felold' : 'Tilt'}</button>
+          </div>
+        </div>
+      `).join("");
+    });
+
+    db.ref("therace/licenses").on("value", snap => {
+      const keys = Object.entries(snap.val() || {});
+      document.getElementById("licenseKeysList").innerHTML = keys.reverse().map(([code, info]) => `
+        <div style="font-size:0.72rem;background:#1e293b;padding:3px 6px;border-radius:5px;display:flex;justify-content:space-between;">
+          <code>${code}</code>
+          <span>${info.note || ""} ${info.usedBy ? '✅ (' + info.usedBy + ')' : '🟡 Szabad'}</span>
+        </div>
+      `).join("");
+    });
+  }
+}
+
+function saveBillingConfig() {
+  db.ref("therace/billing_config").set({
+    payUrl: document.getElementById("cfgPayUrl").value.trim(),
+    priceLabel: document.getElementById("cfgPriceLabel").value.trim(),
+    payNote: document.getElementById("cfgPayNote").value.trim()
+  });
+  alert("Fizetési és díjszabási beállítások elmentve!");
+}
+
+function generateNewLicenseKey() {
+  const note = document.getElementById("genLicenseNote").value.trim();
+  const rnd = Math.random().toString(36).substring(2, 6).toUpperCase() + "-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+  const code = `TR-PRO-${rnd}`;
+  db.ref("therace/licenses/" + code).set({ code, note, createdAt: Date.now(), usedBy: "" });
+  document.getElementById("genLicenseNote").value = "";
+}
+
+async function redeemLicenseCode() {
+  if (!currentTeacher) return;
+  const code = document.getElementById("activateKeyInput").value.trim().toUpperCase();
+  if (!code) return;
+  const snap = await db.ref("therace/licenses/" + code).once("value");
+  const lic = snap.val();
+  if (!lic || lic.usedBy) {
+    alert("Érvénytelen vagy már felhasznált aktiváló kód!");
+    return;
+  }
+  await db.ref("therace/licenses/" + code).update({ usedBy: currentTeacher.username, usedAt: Date.now() });
+  if (currentTeacher.username !== "admin") {
+    await db.ref("therace/teachers/" + currentTeacher.username + "/plan").set("pro");
+  }
+  currentTeacher.plan = "pro";
+  localStorage.setItem("therace_teacher", JSON.stringify(currentTeacher));
+  document.getElementById("activateKeyInput").value = "";
+  alert("Gratulálok! A Tanári PRO licenc sikeresen aktiválva!");
+  enterTeacherWorkspace(currentTeacher);
+}
+
+function setTeacherPlan(uname, plan) {
+  db.ref(`therace/teachers/${uname}/plan`).set(plan);
+}
+function toggleSuspendTeacher(uname, state) {
+  db.ref(`therace/teachers/${uname}/suspended`).set(state);
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  const savedT = localStorage.getItem("therace_teacher");
+  if (savedT) {
+    try {
+      const parsed = JSON.parse(savedT);
+      if (parsed && parsed.username) enterTeacherWorkspace(parsed);
+    } catch(e) {}
+  }
+});
+
+updateFeedbackPreview();
+</script>
+</body>
+</html>
