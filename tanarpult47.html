@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Race – Versenybírói Pult (v9)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-light: #334155;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); padding: 14px 22px; border-radius: 14px;
+    border: 1px solid #334155; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 1.35rem; color: var(--accent); }
+  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--card); border-radius: 16px; padding: 20px;
+    border: 1px solid #334155; margin-bottom: 18px;
+  }
+  h2 { margin-top: 0; font-size: 1.15rem; color: #e2e8f0; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+  label { display: block; font-size: 0.88rem; color: var(--muted); margin-bottom: 5px; }
+  input, select, textarea {
+    width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid #475569;
+    background: #0f172a; color: var(--text); font-size: 0.95rem; margin-bottom: 12px;
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  @media (max-width: 600px) { .row2, .row3 { grid-template-columns: 1fr; } }
+  button {
+    cursor: pointer; border: none; border-radius: 9px; padding: 10px 16px;
+    font-size: 0.95rem; font-weight: 700; transition: 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: #0f172a; }
+  .btn-green { background: var(--green); color: #052e16; }
+  .btn-amber { background: var(--amber); color: #451a03; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-ghost { background: var(--card-light); color: var(--text); }
+
+  .active-race-card {
+    background: #0f172a; border: 1px solid #334155; border-radius: 12px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .active-race-card.waiting { border-left: 4px solid var(--amber); }
+  .active-race-card.countdown { border-left: 4px solid var(--accent); }
+  .active-race-card.running { border-left: 4px solid var(--green); }
+  .q-item {
+    background: #0f172a; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;
+  }
+  .checkbox-line {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--text); font-size: 0.92rem;
+  }
+  .checkbox-line input { width: auto; margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎛️ The Race – Tanári Versenybírói Pult (v9)</h1>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <input type="text" id="teacherName" placeholder="Tanár neve" style="margin:0; width:170px; padding:7px 10px;">
+      <input type="text" id="roomCode" placeholder="Teremkód (opc.)" style="margin:0; width:140px; padding:7px 10px;">
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- BAL OLDAL: FUTAM MEGHIRDETÉSE ÉS KÉRDÉSBANK -->
+    <div>
+      <div class="panel">
+        <h2>🚀 Új verseny meghirdetése (Lobby / Rajt)</h2>
+
+        <div class="row2">
+          <div>
+            <label for="raceTitle">Verseny pontos neve (diákok ezt látják)</label>
+            <input type="text" id="raceTitle" placeholder="Pl. NÉMET 002" value="NÉMET 002">
+          </div>
+          <div>
+            <label for="raceLang">Nyelv / Tantárgy</label>
+            <select id="raceLang">
+              <option value="DE">Német (DE)</option>
+              <option value="EN">Angol (EN)</option>
+              <option value="HU">Magyar / Honismeret (HU)</option>
+              <option value="ALL">Univerzális / Matek (ALL)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row3">
+          <div>
+            <label for="startMode">Indítás típusa</label>
+            <select id="startMode" onchange="toggleRobotFields()">
+              <option value="robot">🤖 Robot (automata létszámra)</option>
+              <option value="manual">👨‍🏫 Tanári kézi rajt</option>
+            </select>
+          </div>
+          <div>
+            <label for="minPlayers">Minimum induló (0 = azonnal)</label>
+            <input type="number" id="minPlayers" min="0" max="50" value="3">
+          </div>
+          <div id="countdownWrap">
+            <label for="countdownSec">Visszaszámlálás (mp)</label>
+            <input type="number" id="countdownSec" min="0" max="120" value="15">
+          </div>
+        </div>
+
+        <label class="checkbox-line">
+          <input type="checkbox" id="allowLateJoin">
+          <span>Engedélyezed a későn érkezők utólagos becsatlakozását a rajt után is?</span>
+        </label>
+
+        <button class="btn-green" style="width:100%; font-size:1.05rem; padding:13px;" onclick="publishRace()">
+          📢 Verseny meghirdetése az előcsarnokba
+        </button>
+      </div>
+
+      <div class="panel">
+        <h2>📝 Kérdéscsomag összeállítása (az aktuális futamhoz)</h2>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:-6px;">
+          Az <strong>1. válaszmezőbe</strong> írd mindig a helyes megoldást – a diákoldal automatikusan megkeveri!
+        </p>
+
+        <label>Kérdés szövege</label>
+        <input type="text" id="qText" placeholder="Pl. Mit jelent: der Schmetterling?">
+
+        <div class="row2">
+          <div>
+            <label style="color:var(--green);">1. válasz (HELYES megoldás)</label>
+            <input type="text" id="opt1" placeholder="pillangó">
+          </div>
+          <div>
+            <label>2. válasz (hibás)</label>
+            <input type="text" id="opt2" placeholder="szitakötő">
+          </div>
+          <div>
+            <label>3. válasz (hibás)</label>
+            <input type="text" id="opt3" placeholder="katicabogár">
+          </div>
+          <div>
+            <label>4. válasz (hibás)</label>
+            <input type="text" id="opt4" placeholder="méhecske">
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <button class="btn-primary" onclick="addQuestion()">➕ Kérdés hozzáadása</button>
+          <button class="btn-ghost" onclick="loadSampleGerman()">🇩🇪 Minta német kérdések betöltése</button>
+        </div>
+
+        <div id="questionList" style="margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <!-- JOBB OLDAL: ÉLŐ VÁRÓTERMEK ÉS FUTÓ VERSENYEK -->
+    <div>
+      <div class="panel">
+        <h2>🟢 Élő várótermek és futó versenyek</h2>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:-6px;">
+          Itt látod, hányan léptek be a váróterembe, és tanári módban innen adhatod meg a rajtjelet.
+        </p>
+        <div id="activeRacesList">
+          <p style="color:var(--muted);">Nincs aktív vagy meghirdetett verseny.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    databaseURL: "https://therace-study-default-rtdb.europe-west1.firebasedatabase.app"
+  };
+  if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+  }
+  const db = firebase.database();
+
+  const teacherInput = document.getElementById('teacherName');
+  const roomInput = document.getElementById('roomCode');
+  teacherInput.value = localStorage.getItem('tr_teacher_name') || 'Klemm Tamás';
+  roomInput.value = localStorage.getItem('tr_teacher_room') || '';
+
+  teacherInput.addEventListener('input', () => localStorage.setItem('tr_teacher_name', teacherInput.value));
+  roomInput.addEventListener('input', () => localStorage.setItem('tr_teacher_room', roomInput.value.toUpperCase()));
+
+  let draftQuestions = JSON.parse(localStorage.getItem('tr_draft_questions') || '[]');
+  if (draftQuestions.length === 0) {
+    loadSampleGerman(false);
+  } else {
+    renderQuestions();
+  }
+
+  function toggleRobotFields() {
+    const isRobot = document.getElementById('startMode').value === 'robot';
+    document.getElementById('countdownWrap').style.opacity = isRobot ? '1' : '0.45';
+  }
+
+  function addQuestion() {
+    const q = document.getElementById('qText').value.trim();
+    const o1 = document.getElementById('opt1').value.trim();
+    const o2 = document.getElementById('opt2').value.trim();
+    const o3 = document.getElementById('opt3').value.trim();
+    const o4 = document.getElementById('opt4').value.trim();
+
+    if (!q || !o1 || !o2 || !o3 || !o4) {
+      alert('Kérlek, töltsd ki a kérdést és mind a 4 válaszmezőt!');
+      return;
+    }
+
+    draftQuestions.push({
+      q,
+      lang: document.getElementById('raceLang').value,
+      options: [o1, o2, o3, o4],
+      correctIndex: 0
+    });
+    saveDrafts();
+    ['qText', 'opt1', 'opt2', 'opt3', 'opt4'].forEach(id => document.getElementById(id).value = '');
+  }
+
+  function removeQuestion(idx) {
+    draftQuestions.splice(idx, 1);
+    saveDrafts();
+  }
+
+  function saveDrafts() {
+    localStorage.setItem('tr_draft_questions', JSON.stringify(draftQuestions));
+    renderQuestions();
+  }
+
+  function loadSampleGerman(notify = true) {
+    draftQuestions = [
+      { q: 'Mit jelent: der Bahnhof?', lang: 'DE', options: ['pályaudvar', 'repülőtér', 'kikötő', 'buszmegálló'], correctIndex: 0 },
+      { q: 'Melyik névelő áll a "Mädchen" szó előtt?', lang: 'DE', options: ['das', 'die', 'der', 'den'], correctIndex: 0 },
+      { q: 'Mit jelent: die Geschwindigkeit?', lang: 'DE', options: ['sebesség', 'távolság', 'magasság', 'irány'], correctIndex: 0 },
+      { q: 'Hogy mondjuk németül: "Köszönöm szépen"?', lang: 'DE', options: ['Vielen Dank', 'Entschuldigung', 'Auf Wiedersehen', 'Guten Morgen'], correctIndex: 0 }
+    ];
+    saveDrafts();
+    if (notify) alert('4 minta német kérdés betöltve.');
+  }
+
+  function renderQuestions() {
+    const el = document.getElementById('questionList');
+    if (draftQuestions.length === 0) {
+      el.innerHTML = '<p style="color:var(--muted);">Még nincs kérdés a csomagban.</p>';
+      return;
+    }
+    el.innerHTML = draftQuestions.map((item, i) => `
+      <div class="q-item">
+        <div><strong>${i + 1}.</strong> ${escapeHtml(item.q)} <span style="color:var(--green);">[✓ ${escapeHtml(item.options[0])}]</span></div>
+        <button class="btn-red" style="padding:4px 9px; font-size:0.8rem;" onclick="removeQuestion(${i})">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function publishRace() {
+    const title = document.getElementById('raceTitle').value.trim();
+    if (!title) {
+      alert('Adj nevet a versenynek (pl. NÉMET 002)!');
+      return;
+    }
+    if (draftQuestions.length === 0) {
+      alert('Adj hozzá legalább 1 kérdést a meghirdetés előtt!');
+      return;
+    }
+
+    const startMode = document.getElementById('startMode').value;
+    const minPlayers = Math.max(0, Number(document.getElementById('minPlayers').value || 0));
+    const countdownSec = Math.max(0, Number(document.getElementById('countdownSec').value || 15));
+    const allowLateJoin = document.getElementById('allowLateJoin').checked;
+    const lang = document.getElementById('raceLang').value;
+
+    const newRef = db.ref('races').push();
+    newRef.set({
+      title,
+      lang,
+      category: lang,
+      teacherName: teacherInput.value.trim() || 'Tanár',
+      roomCode: roomInput.value.trim().toUpperCase(),
+      startMode,
+      minPlayers,
+      countdownSec,
+      allowLateJoin,
+      status: 'waiting',
+      createdAt: Date.now(),
+      questions: draftQuestions
+    });
+  }
+
+  function forceStartRace(raceId) {
+    db.ref(`races/${raceId}`).update({
+      status: 'running',
+      startedAt: Date.now()
+    });
+  }
+
+  function stopRace(raceId) {
+    if (confirm('Biztosan lezárod és törlöd ezt a futamot az élő listából?')) {
+      db.ref(`races/${raceId}`).update({ status: 'finished' });
+      setTimeout(() => db.ref(`races/${raceId}`).remove(), 1500);
+    }
+  }
+
+  // Élő figyelés az aktív futamokra
+  db.ref('races').on('value', snap => {
+    const data = snap.val() || {};
+    const listEl = document.getElementById('activeRacesList');
+    const entries = Object.entries(data).filter(([_, r]) => r && r.status !== 'finished');
+
+    if (entries.length === 0) {
+      listEl.innerHTML = '<p style="color:var(--muted);">Jelenleg nincs aktív vagy várakozó futam.</p>';
+      return;
+    }
+
+    listEl.innerHTML = entries.map(([id, r]) => {
+      const playersObj = r.players || {};
+      const playerArr = Object.values(playersObj);
+      const count = playerArr.length;
+      const minP = Number(r.minPlayers || 0);
+      const namesList = playerArr.map(p => `${escapeHtml(p.name)} (${p.score || 0}p)`).join(', ');
+
+      let statusLabel = '';
+      let actionBtn = '';
+
+      if (r.status === 'waiting') {
+        statusLabel = `⏳ Váróterem: <strong>${count} / ${minP} fő</strong>`;
+        actionBtn = `<button class="btn-green" style="padding:7px 12px; font-size:0.85rem;" onclick="forceStartRace('${id}')">🚀 Rajt indítása most</button>`;
+      } else if (r.status === 'countdown') {
+        statusLabel = `⏱ Visszaszámlálás folyamatban (${count} fő)`;
+        actionBtn = `<button class="btn-amber" style="padding:7px 12px; font-size:0.85rem;" onclick="forceStartRace('${id}')">⚡ Azonnali rajt</button>`;
+      } else {
+        statusLabel = `🟢 Fut (${count} versenyző)`;
+      }
+
+      return `
+        <div class="active-race-card ${r.status}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:1.05rem; color:#fff;">${escapeHtml(r.title)}</strong>
+              <span style="font-size:0.82rem; color:var(--accent); margin-left:6px;">(${minP === 0 ? 'Min. 0 fő' : 'Min. ' + minP + ' fő'})</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+              ${actionBtn}
+              <button class="btn-red" style="padding:7px 11px; font-size:0.85rem;" onclick="stopRace('${id}')">⏹ Leállít</button>
+            </div>
+          </div>
+          <div style="font-size:0.85rem; color:var(--muted); margin-top:6px;">
+            ${statusLabel} • Mód: ${r.startMode === 'robot' ? '🤖 Robot (' + (r.countdownSec || 15) + ' mp)' : '👨‍🏫 Tanári'} • Terem: ${r.roomCode || 'Nyilvános'}
+          </div>
+          <div style="font-size:0.84rem; color:#cbd5e1; margin-top:6px;">
+            <strong>Belépve:</strong> ${namesList || '<em>még senki</em>'}
+          </div>
+        </div>
+      `;
+    }).join('');
+  });
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[m]));
+  }
+</script>
+</body>
+</html>
